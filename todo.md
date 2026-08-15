@@ -40,3 +40,15 @@
 
 - [x] Add a direct cross-user ownership guard test
 - [x] Add a direct database-unavailable persistence guard test
+
+## IDE Bug Investigation
+
+- [x] Reproduce the reported IDE malfunction and inspect browser/server errors
+- [x] Fix the IDE behavior and preserve editor state across file actions
+- [x] Add regression coverage for the diagnosed failure
+- [x] Verify the repaired IDE visually and with type checks/tests
+- [x] Save a checkpoint for the verified IDE fix
+
+## IDE Regression Coverage Gap
+
+- [x] Add a focused valid-filename and invalid-path validation regression test for workspace file actions

@@ -9,7 +9,8 @@ import { repairAndValidate } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
 
 const language = z.enum(["python", "javascript", "typescript", "java", "cpp"]);
-const fileInput = z.object({ path: z.string().min(1).max(240).regex(/^[\\w./-]+$/).refine(path => !path.includes(".."), "Path traversal is not allowed"), content: z.string().max(100_000), language: z.string().optional() });
+export function isSafeFilePath(path: string) { return /^[\w./-]+$/.test(path) && !path.includes(".."); }
+const fileInput = z.object({ path: z.string().min(1).max(240).refine(isSafeFilePath, "Invalid or unsafe file path"), content: z.string().max(100_000), language: z.string().optional() });
 const fileListInput = z.array(fileInput).min(1).max(20).superRefine((files, ctx) => { const paths = new Set<string>(); files.forEach((file, index) => { if (paths.has(file.path)) ctx.addIssue({ code: "custom", path: [index, "path"], message: "Duplicate file path" }); paths.add(file.path); }); });
 const sessionInput = z.object({ title: z.string().min(1).max(160), language, files: fileListInput, activePath: z.string().optional() });
 

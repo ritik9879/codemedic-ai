@@ -30,3 +30,14 @@ describe("workspace boundaries", () => {
     expect(session).toBeUndefined();
   });
 });
+
+
+describe("IDE file path validation", () => {
+  it("accepts normal source filenames and rejects traversal or malformed paths", async () => {
+    const { isSafeFilePath } = await import("./routers");
+    expect(isSafeFilePath("main.py")).toBe(true);
+    expect(isSafeFilePath("src/index.ts")).toBe(true);
+    expect(isSafeFilePath("../secrets.env")).toBe(false);
+    expect(isSafeFilePath("bad\\name.py")).toBe(false);
+  });
+});
