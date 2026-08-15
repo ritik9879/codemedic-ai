@@ -1,0 +1,42 @@
+# Project TODO
+
+- [x] Document the production architecture and data flow before implementation
+- [x] Document the project folder structure and backend design
+- [x] Document failure modes, safety boundaries, and recovery behavior
+- [x] Add Monaco-based multi-file editor with tabs and file management
+- [x] Add authenticated, user-scoped repair session persistence
+- [x] Add sandboxed server-side code execution with timeout and output capture
+- [x] Add LLM repair orchestration with patch, explanation, and required diff output
+- [x] Add independent post-repair validation that completes before surfacing results
+- [x] Add severity-rated security analysis findings
+- [x] Add exact PASS / REVIEW / REJECT risk verdict aggregation
+- [x] Add repair history dashboard with reopen-in-IDE behavior
+- [x] Add backend and pipeline unit tests
+- [x] Run type checks, tests, and visual verification
+- [x] Save final implementation checkpoint after all items are complete
+
+## Scope Decisions
+
+- Initial execution support will prioritize the languages available in the managed runtime and will fail closed with a clear unsupported-runtime response when a compiler or interpreter is unavailable.
+- The validation engine will remain independent from the repair model: generated patches may be produced by an LLM, but validation and verdict calculation will use deterministic server-side logic and sandbox execution.
+- Security analysis will produce explicit severity-rated findings and will not grant a PASS verdict when blocking risks remain.
+- Every database query for repair sessions and artifacts will be constrained by the authenticated user identity.
+- Verdict values are restricted to exactly: PASS, REVIEW, REJECT.
+- The required diff view will be rendered from original and repaired source content rather than treated as optional metadata.
+
+## Verification Gaps To Resolve
+
+- [x] Implement complete file management: rename, delete, and tab-close persistence
+- [x] Harden execution isolation or clearly scope the runner as application-level containment
+- [x] Replace placeholder validation stage labels with real deterministic evidence and explicit stage statuses
+- [x] Add backend tests for ownership isolation, persistence failure paths, diff correctness, and unsupported runtimes
+
+## Final Verification Gaps
+
+- [x] Persist rename, delete, and tab-close changes through the backend and reject duplicate paths
+- [x] Add backend tests for ownership enforcement, persistence failures, diff correctness, and unsupported runtimes
+
+## Test Boundary Gaps
+
+- [x] Add a direct cross-user ownership guard test
+- [x] Add a direct database-unavailable persistence guard test
