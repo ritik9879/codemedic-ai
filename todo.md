@@ -63,3 +63,30 @@
 - [x] Add focused compiler and terminal tests
 - [x] Verify unrelated modules remain unchanged and all tests pass
 - [x] Save a checkpoint for the clean rebuild
+
+## IDE Acceptance Gate
+
+- [x] Audit current IDE behavior and establish test boundaries
+- [x] Write tests before implementing create, rename, delete, open, save, tabs, explorer, highlighting, autocomplete, folding, and persistence
+- [x] Implement create, rename, delete, open, save, multiple tabs, and project explorer completely
+- [x] Implement real Monaco syntax highlighting, autocomplete, and code folding behavior
+- [x] Implement persistent workspace reload behavior
+- [x] Run real browser and unit tests for every acceptance criterion
+- [x] Fix all failures before marking any IDE feature complete
+- [x] Save a checkpoint only after every acceptance criterion passes
+
+## IDE Acceptance Evidence Gaps
+
+- [x] Add executable UI integration coverage for project explorer create, rename, delete, open, Save, and multiple-tab flows
+- [x] Add executable Monaco configuration integration coverage for syntax highlighting, autocomplete, and code folding
+- [x] Run the full suite after UI acceptance coverage passes
+- [x] Save a fresh checkpoint after the IDE acceptance milestone passes
+
+## Final IDE Acceptance Evidence
+
+- [x] Add an executable Home-to-Monaco integration assertion for language, syntax highlighting, autocomplete, and code folding props
+- [x] Save a fresh IDE acceptance checkpoint after all tests pass
+
+## Checkpoint Gate
+
+- [ ] Save a new checkpoint after the final IDE acceptance changes and 34-test verification pass

@@ -1,0 +1,60 @@
+/** @vitest-environment jsdom */
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import Home from "../client/src/pages/Home";
+
+const createAsync = vi.fn(async () => ({ session: { id: 7 } }));
+const saveAsync = vi.fn(async () => ({ success: true }));
+const monacoCapture = vi.hoisted(() => ({ current: null as any }));
+
+vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: { name: "Test User" }, loading: false, isAuthenticated: true }) }));
+vi.mock("@/const", () => ({ startLogin: vi.fn() }));
+vi.mock("@/lib/trpc", () => ({ trpc: {
+  useUtils: () => ({ workspace: { listHistory: { invalidate: vi.fn() }, get: { fetch: vi.fn(async () => null) } } }),
+  workspace: {
+    listHistory: { useQuery: () => ({ data: [] }) },
+    create: { useMutation: () => ({ mutateAsync: createAsync, isPending: false }) },
+    save: { useMutation: () => ({ mutateAsync: saveAsync, isPending: false }) },
+    run: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
+    repair: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
+  },
+} }));
+vi.mock("@monaco-editor/react", () => ({ default: (props: any) => { monacoCapture.current = props; return <textarea aria-label="Monaco editor" value={props.value} onChange={event => props.onChange?.(event.target.value)} />; } }));
+vi.mock("xterm", () => ({ Terminal: class { loadAddon() {} open() {} onData() { return { dispose() {} }; } clear() {} write() {} dispose() {} } }));
+vi.mock("xterm-addon-fit", () => ({ FitAddon: class { fit() {} } }));
+
+afterEach(() => { cleanup(); window.localStorage.clear(); vi.clearAllMocks(); });
+
+describe("IDE acceptance UI", () => {
+  it("creates, opens, tabs, renames, deletes, and saves files", async () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: /New file/i }));
+    expect(screen.getAllByRole("button", { name: /untitled-2.py/i }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("button", { name: /main.py/i })[0]);
+    expect(screen.getAllByRole("button", { name: /main.py/i }).length).toBeGreaterThan(0);
+    window.prompt = vi.fn(() => "renamed.py");
+    fireEvent.click(screen.getAllByTitle("Rename")[0]);
+    expect(screen.getAllByRole("button", { name: /renamed.py/i }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByTitle("Delete")[0]);
+    expect(screen.queryAllByRole("button", { name: /renamed.py/i })).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: /Save/i }));
+    await waitFor(() => expect(createAsync).toHaveBeenCalled());
+    await waitFor(() => expect(saveAsync).toHaveBeenCalled());
+  });
+
+  it("passes syntax highlighting, autocomplete, and folding configuration to Monaco", () => {
+    render(<Home />);
+    expect(monacoCapture.current.language).toBe("python");
+    expect(monacoCapture.current.options).toMatchObject({ folding: true, suggestOnTriggerCharacters: true, quickSuggestions: true, wordBasedSuggestions: "allDocuments" });
+  });
+
+  it("restores the project explorer and active tab from persistent workspace storage", () => {
+    window.localStorage.setItem("codemedic.ide.workspace.v1", JSON.stringify({ files: [{ path: "main.py", content: "print(1)", language: "python" }, { path: "util.py", content: "x = 1", language: "python" }], activePath: "util.py" }));
+    render(<Home />);
+    expect(screen.getAllByRole("button", { name: /main.py/i }).length).toBeGreaterThan(0);
+    const utilButtons = screen.getAllByRole("button", { name: /util.py/i });
+    expect(utilButtons.length).toBeGreaterThan(0);
+    expect(utilButtons.some(button => button.getAttribute("class")?.includes("active"))).toBe(true);
+  });
+});
