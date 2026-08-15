@@ -12,6 +12,14 @@ export type CompileResult = { ok: true; plan: LaunchPlan } | { ok: false; failur
 const MAX_FILE_BYTES = 100_000;
 const MAX_FILES = 32;
 const COMPILE_TIMEOUT_MS = 10_000;
+const SANDBOX_MEMORY = "536870912";
+const SANDBOX_CPU = "5";
+const SANDBOX_FILE_SIZE = "10485760";
+const SANDBOX_PROCESSES = "64";
+
+function sandbox(command: string, args: string[]) {
+  return { command: "unshare", args: ["--user", "--map-root-user", "--mount", "--pid", "--fork", "--mount-proc", "--net", "prlimit", `--cpu=${SANDBOX_CPU}`, `--as=${SANDBOX_MEMORY}`, `--fsize=${SANDBOX_FILE_SIZE}`, `--nproc=${SANDBOX_PROCESSES}`, "--", command, ...args] };
+}
 
 function safePath(path: string) {
   const normalized = path.replaceAll("\\", "/").replace(/^\/+/, "");
@@ -21,7 +29,8 @@ function safePath(path: string) {
 
 function runCompiler(command: string, args: string[], cwd: string) {
   return new Promise<{ stdout: string; stderr: string; exitCode: number | null; timedOut: boolean }>(resolve => {
-    const child = spawn(command, args, { cwd, env: { PATH: process.env.PATH ?? "", HOME: cwd }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const wrapped = sandbox(command, args);
+    const child = spawn(wrapped.command, wrapped.args, { cwd, env: { PATH: process.env.PATH ?? "", HOME: cwd }, stdio: ["ignore", "pipe", "pipe"], detached: true });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
@@ -48,7 +57,7 @@ export async function compileProject(language: CompilerLanguage, files: Compiler
     }
     const paths = files.map(file => join(workspace, safePath(file.path)));
     const cleanup = () => rm(workspace, { recursive: true, force: true });
-    if (language === "python") return { ok: true, plan: { workspace, command: "python3", args: ["-u", paths[0]], cleanup } };
+    if (language === "python") { const launch = sandbox("python3", ["-u", paths[0]]); return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } }; }
     const sourcePaths = paths.filter(path => language === "c" ? /\.c$/.test(path) : /\.(cc|cpp|cxx)$/.test(path));
     if (!sourcePaths.length) throw new Error(`No ${language} source file was provided`);
     const executable = join(workspace, "codemedic_program");
@@ -59,7 +68,7 @@ export async function compileProject(language: CompilerLanguage, files: Compiler
       await cleanup();
       return { ok: false, failure: { phase: "compile", message: result.timedOut ? "Compilation timed out" : "Compilation failed", ...result } };
     }
-    const launch = { command: "stdbuf", args: ["-o0", "-e0", executable] };
+    const launch = sandbox("stdbuf", ["-o0", "-e0", executable]);
     return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } };
   } catch (error) {
     if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => undefined);

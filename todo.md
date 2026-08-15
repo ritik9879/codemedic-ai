@@ -108,3 +108,20 @@
 ## Compiler-Terminal Checkpoint Gate
 
 - [x] Save a new checkpoint after the compiler-terminal acceptance changes and 38-test verification pass
+
+## Phase 3 Compiler-Terminal Acceptance
+
+- [x] Audit only the compiler and terminal boundary without modifying completed IDE, repair, validation, security, or history features
+- [x] Write tests first for the exact Python, C, and C++ programs
+- [x] Write tests first for real stdin, stdout, stderr, interactive execution, termination, timeout, and non-freezing behavior
+- [x] Implement production compiler and terminal behavior only within Phase 3 scope
+- [x] Verify process isolation and sandbox execution boundaries
+- [x] Run all tests and fix every failure before completion
+- [x] Verify no placeholders, mock execution, fake output, or TODO comments in the Phase 3 scope
+- [x] Save the Phase 3 checkpoint only after every acceptance criterion passes
+
+## Final Phase 3 Evidence Gaps
+
+- [x] Add an executable sustained-I/O test proving the interactive terminal remains responsive and does not freeze
+- [x] Run a final compiler-terminal source audit for TODO, placeholder, mock, fake-output, and simulation markers
+- [x] Save a new Phase 3 checkpoint after the final passing suite and audit

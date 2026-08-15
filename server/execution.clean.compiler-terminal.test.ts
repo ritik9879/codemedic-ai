@@ -115,3 +115,40 @@ describe("interactive terminal streams", () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
   });
 });
+
+describe("Phase 3 sandbox boundary", () => {
+  it("uses a network-isolated user namespace with bounded resources", async () => {
+    const result = await compileProject("python", [{ path: "main.py", content: "print('sandbox')" }]);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.plan.command).toBe("unshare");
+      expect(result.plan.args).toContain("--net");
+      expect(result.plan.args).toContain("--as=536870912");
+    }
+    if (result.ok) await result.plan.cleanup();
+  });
+});
+
+describe("Phase 3 responsiveness", () => {
+  it("continues streaming sustained output without freezing", async () => {
+    const { registerCompilerTerminal } = await import("./execution/terminal");
+    const server = createServer();
+    registerCompilerTerminal(server, async () => true);
+    await new Promise<void>(resolve => server.listen(0, resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Unable to bind test server");
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}/api/terminal`);
+    const startedAt = Date.now();
+    const lines: string[] = [];
+    await new Promise<void>((resolve, reject) => {
+      socket.on("open", () => socket.send(JSON.stringify({ type: "start", language: "python", files: [{ path: "main.py", content: "for index in range(40):\n print(index, flush=True)" }], timeoutMs: 5000 })));
+      socket.on("message", raw => { const message = JSON.parse(raw.toString()); if (message.type === "stdout") { lines.push(...message.data.trim().split("\n").filter(Boolean)); if (lines.length >= 40) resolve(); } if (message.type === "error" || message.type === "compile_error" || message.type === "timeout") reject(new Error(message.message ?? message.type)); });
+      socket.on("error", reject);
+    });
+    expect(lines.length).toBeGreaterThanOrEqual(40);
+    expect(Date.now() - startedAt).toBeLessThan(4000);
+    socket.send(JSON.stringify({ type: "terminate" }));
+    socket.close();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }, 10000);
+});
