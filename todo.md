@@ -89,4 +89,4 @@
 
 ## Checkpoint Gate
 
-- [ ] Save a new checkpoint after the final IDE acceptance changes and 34-test verification pass
+- [x] Save a new checkpoint after the final IDE acceptance changes and 34-test verification pass
