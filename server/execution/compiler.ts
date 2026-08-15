@@ -48,7 +48,7 @@ export async function compileProject(language: CompilerLanguage, files: Compiler
     }
     const paths = files.map(file => join(workspace, safePath(file.path)));
     const cleanup = () => rm(workspace, { recursive: true, force: true });
-    if (language === "python") return { ok: true, plan: { workspace, command: "python3", args: [paths[0]], cleanup } };
+    if (language === "python") return { ok: true, plan: { workspace, command: "python3", args: ["-u", paths[0]], cleanup } };
     const sourcePaths = paths.filter(path => language === "c" ? /\.c$/.test(path) : /\.(cc|cpp|cxx)$/.test(path));
     if (!sourcePaths.length) throw new Error(`No ${language} source file was provided`);
     const executable = join(workspace, "codemedic_program");
@@ -59,7 +59,8 @@ export async function compileProject(language: CompilerLanguage, files: Compiler
       await cleanup();
       return { ok: false, failure: { phase: "compile", message: result.timedOut ? "Compilation timed out" : "Compilation failed", ...result } };
     }
-    return { ok: true, plan: { workspace, command: executable, args: [], cleanup } };
+    const launch = { command: "stdbuf", args: ["-o0", "-e0", executable] };
+    return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } };
   } catch (error) {
     if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => undefined);
     return { ok: false, failure: { phase: "prepare", message: error instanceof Error ? error.message : "Unable to prepare source files", stdout: "", stderr: "", exitCode: null, timedOut: false } };

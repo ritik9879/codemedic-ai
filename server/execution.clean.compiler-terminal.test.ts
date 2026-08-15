@@ -1,10 +1,9 @@
 import { createServer } from "node:http";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { compileProject } from "./execution/compiler";
 import { runProgram } from "./execution/runner";
 
-vi.mock("./_core/sdk", () => ({ sdk: { authenticateRequest: vi.fn(async () => ({ id: 1 })) } }));
 
 describe("clean compiler phase 1", () => {
   it("runs Python input and stdout", async () => {
@@ -40,7 +39,7 @@ describe("clean WebSocket terminal phase 2", () => {
   it("streams stdin and stdout through an authenticated terminal session", async () => {
     const { registerCompilerTerminal } = await import("./execution/terminal");
     const server = createServer();
-    registerCompilerTerminal(server);
+    registerCompilerTerminal(server, async () => true);
     await new Promise<void>(resolve => server.listen(0, resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Unable to bind test server");
@@ -59,7 +58,7 @@ describe("clean WebSocket terminal phase 2", () => {
   it("supports explicit process termination", async () => {
     const { registerCompilerTerminal } = await import("./execution/terminal");
     const server = createServer();
-    registerCompilerTerminal(server);
+    registerCompilerTerminal(server, async () => true);
     await new Promise<void>(resolve => server.listen(0, resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Unable to bind test server");
@@ -69,6 +68,49 @@ describe("clean WebSocket terminal phase 2", () => {
       socket.on("message", raw => { const message = JSON.parse(raw.toString()); if (message.type === "started") socket.send(JSON.stringify({ type: "terminate" })); if (message.type === "terminated") resolve(); });
       socket.on("error", reject);
     });
+    socket.close();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  });
+});
+
+describe("exact compiler acceptance programs", () => {
+  it("executes the exact Python acceptance program", async () => {
+    const result = await runProgram("python", [{ path: "main.py", content: 'name = input("Enter your name: ")\nprint(name)' }], "Ritik\n");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("Ritik");
+  });
+
+  it("executes the exact C acceptance program", async () => {
+    const result = await runProgram("c", [{ path: "main.c", content: '#include <stdio.h>\n\nint main() {\n    char name[100];\n    scanf("%s", name);\n    printf("%s", name);\n    return 0;\n}' }], "Ritik\n");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("Ritik");
+  });
+
+  it("executes the exact C++ acceptance program", async () => {
+    const result = await runProgram("cpp", [{ path: "main.cpp", content: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    string name;\n    cin >> name;\n    cout << name;\n    return 0;\n}' }], "Ritik\n");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("Ritik");
+  });
+});
+
+describe("interactive terminal streams", () => {
+  it("streams stderr separately from stdout and terminates a live process", async () => {
+    const { registerCompilerTerminal } = await import("./execution/terminal");
+    const server = createServer();
+    registerCompilerTerminal(server, async () => true);
+    await new Promise<void>(resolve => server.listen(0, resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Unable to bind test server");
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}/api/terminal`);
+    const messages: any[] = [];
+    await new Promise<void>((resolve, reject) => {
+      socket.on("open", () => socket.send(JSON.stringify({ type: "start", language: "python", files: [{ path: "main.py", content: "import sys\nprint('stdout')\nprint('stderr', file=sys.stderr)\nwhile True: pass" }], timeoutMs: 3000 })));
+      socket.on("message", raw => { const message = JSON.parse(raw.toString()); messages.push(message); if (message.type === "stdout" && message.data.includes("stdout")) socket.send(JSON.stringify({ type: "terminate" })); if (message.type === "terminated") resolve(); });
+      socket.on("error", reject);
+    });
+    expect(messages.some(message => message.type === "stdout" && message.data.includes("stdout"))).toBe(true);
+    expect(messages.some(message => message.type === "stderr" && message.data.includes("stderr"))).toBe(true);
+    expect(messages.some(message => message.type === "terminated")).toBe(true);
     socket.close();
     await new Promise<void>(resolve => server.close(() => resolve()));
   });

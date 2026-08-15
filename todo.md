@@ -90,3 +90,21 @@
 ## Checkpoint Gate
 
 - [x] Save a new checkpoint after the final IDE acceptance changes and 34-test verification pass
+
+## Exact Compiler-Terminal Acceptance Gate
+
+- [x] Add tests for the exact Python input/print program
+- [x] Add tests for the exact C scanf/printf program
+- [x] Add tests for the exact C++ cin/cout program
+- [x] Add real interactive terminal tests for stdin, stdout, stderr, and process termination
+- [x] Fix every compiler-terminal failure before completion
+- [x] Verify no placeholders or TODO comments in compiler-terminal scope
+- [x] Save a verified compiler-terminal checkpoint
+
+## Compiler-Terminal Audit Gap
+
+- [x] Remove test-only mock auth wiring from compiler-terminal tests while preserving default authenticated WebSocket behavior
+
+## Compiler-Terminal Checkpoint Gate
+
+- [ ] Save a new checkpoint after the compiler-terminal acceptance changes and 38-test verification pass

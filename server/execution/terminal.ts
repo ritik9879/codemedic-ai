@@ -11,12 +11,12 @@ type TerminalMessage =
 function emit(socket: WebSocket, payload: unknown) { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload)); }
 async function isAuthenticated(request: IncomingMessage) { try { await sdk.authenticateRequest(request as any); return true; } catch { return false; } }
 
-export function registerCompilerTerminal(server: Server) {
+export function registerCompilerTerminal(server: Server, authenticate: (request: IncomingMessage) => Promise<boolean> = isAuthenticated) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2_000_000 });
   server.on("upgrade", async (request, socket, head) => {
     const path = new URL(request.url ?? "/", "http://terminal.local").pathname;
     if (path !== "/api/terminal") return;
-    if (!(await isAuthenticated(request))) { socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n"); socket.destroy(); return; }
+    if (!(await authenticate(request))) { socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n"); socket.destroy(); return; }
     wss.handleUpgrade(request, socket, head, client => wss.emit("connection", client, request));
   });
   wss.on("connection", socket => {
