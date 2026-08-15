@@ -52,3 +52,14 @@
 ## IDE Regression Coverage Gap
 
 - [x] Add a focused valid-filename and invalid-path validation regression test for workspace file actions
+
+## Clean Compiler-Terminal Rebuild
+
+- [x] Discard the current compiler and terminal implementation without changing unrelated repair, validation, security, or history modules
+- [x] Define a clean compiler Phase 1 contract for Python, C, and C++
+- [x] Define a clean terminal Phase 2 contract for WebSocket sessions, stdin/stdout/stderr, process lifecycle, timeout, and sandbox boundaries
+- [x] Rebuild the compiler implementation from scratch
+- [x] Rebuild the WebSocket terminal implementation from scratch
+- [x] Add focused compiler and terminal tests
+- [x] Verify unrelated modules remain unchanged and all tests pass
+- [x] Save a checkpoint for the clean rebuild
