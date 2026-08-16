@@ -8,6 +8,7 @@ import { getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle
 import { repairCode, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
 import { buildValidationEvidence } from "./validation/evidence";
+import { analyzeSecurityReport } from "./security/analyzer";
 
 const language = z.enum(["python", "javascript", "typescript", "java", "cpp"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
@@ -51,6 +52,11 @@ export const appRouter = router({
       await db.delete(repairFiles).where(eq(repairFiles.sessionId, input.sessionId));
       await db.insert(repairFiles).values(input.files.map(file => ({ sessionId: input.sessionId, path: file.path, content: file.content, language: file.language ?? input.language, isActive: file.path === (input.activePath ?? input.files[0].path) ? 1 : 0 })));
       return getOwnedSessionBundle(ctx.user.id, input.sessionId);
+    }),
+    securityAnalyze: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), files: fileListInput })).mutation(async ({ ctx, input }) => {
+      const session = await getOwnedSession(ctx.user.id, input.sessionId);
+      if (!session) throw new Error("Session not found");
+      return analyzeSecurityReport(input.files.map(file => ({ path: file.path, content: file.content })));
     }),
     validate: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
       const session = await getOwnedSession(ctx.user.id, input.sessionId);

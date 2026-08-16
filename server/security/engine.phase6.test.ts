@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { analyzeSecurityReport, securityRiskLevel } from "./analyzer";
+
+describe("Phase 6 Security Engine", () => {
+  it("detects AST, subprocess, filesystem, network, resource, dependency, and sandbox risks independently", async () => {
+    const report = await analyzeSecurityReport([{ path: "main.py", content: `eval("print('hello')")\nos.system("ls")\nsubprocess.Popen()\nwhile True:\n    pass\nimport requests\nopen("test.txt")` }]);
+    const rules = report.findings.map(finding => finding.rule);
+    expect(rules).toEqual(expect.arrayContaining(["PY-EVAL", "SHELL-COMMAND", "SUBPROCESS-POPEN", "INFINITE-LOOP", "NETWORK-ACCESS", "FILESYSTEM-MUTATION", "DANGEROUS-DEPENDENCY", "SANDBOX-ESCAPE"]));
+    expect(report.categories.AST.status).toBe("FAIL");
+    expect(report.categories.SUBPROCESS.status).toBe("FAIL");
+    expect(report.categories.FILESYSTEM.status).toBe("FAIL");
+    expect(report.categories.NETWORK.status).toBe("FAIL");
+    expect(report.categories.RESOURCE.status).toBe("FAIL");
+    expect(report.categories.SANDBOX.status).toBe("FAIL");
+    expect(report.findings.every(finding => finding.file === "main.py" && finding.line > 0 && finding.message && finding.remediation)).toBe(true);
+    expect(report.score).toBeGreaterThanOrEqual(0);
+    expect(report.score).toBeLessThanOrEqual(100);
+    expect(report.riskLevel).toBe("CRITICAL");
+  });
+
+  it("detects shell flags, HTTP clients, memory and CPU abuse, and unused dependencies", async () => {
+    const report = await analyzeSecurityReport([{ path: "unsafe.py", content: `import http.client\nimport math\nimport subprocess\nsubprocess.run(["ls"], shell=True)\nblob = [0] * 10000000\nfor item in range(10**12):\n    pass` }]);
+    const rules = report.findings.map(finding => finding.rule);
+    expect(rules).toEqual(expect.arrayContaining(["SHELL-TRUE", "NETWORK-ACCESS", "MEMORY-EXHAUSTION", "CPU-EXHAUSTION", "UNUSED-DEPENDENCY"]));
+    expect(report.findings.find(finding => finding.rule === "NETWORK-ACCESS")?.affectedCode).toContain("http.client");
+  });
+
+  it("is deterministic and reports a clean low-risk program with all categories passing", async () => {
+    const files = [{ path: "main.py", content: "def add(a, b):\n    return a + b\n\nprint(add(2, 3))" }];
+    const first = await analyzeSecurityReport(files);
+    const second = await analyzeSecurityReport(files);
+    expect(first).toEqual(second);
+    expect(first.findings).toEqual([]);
+    expect(first.score).toBe(100);
+    expect(first.riskLevel).toBe("LOW");
+    expect(Object.values(first.categories).every(category => category.status === "PASS")).toBe(true);
+  });
+
+  it("maps score boundaries to the required risk levels", () => {
+    expect(securityRiskLevel(0)).toBe("CRITICAL");
+    expect(securityRiskLevel(40)).toBe("CRITICAL");
+    expect(securityRiskLevel(41)).toBe("HIGH");
+    expect(securityRiskLevel(60)).toBe("HIGH");
+    expect(securityRiskLevel(61)).toBe("MEDIUM");
+    expect(securityRiskLevel(80)).toBe("MEDIUM");
+    expect(securityRiskLevel(81)).toBe("LOW");
+    expect(securityRiskLevel(100)).toBe("LOW");
+  });
+});

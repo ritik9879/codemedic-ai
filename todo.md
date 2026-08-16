@@ -177,3 +177,28 @@
 
 - [x] Remove the baseline-output fallback from generated test oracle inference and fail closed for unsupported semantics
 - [x] Save the final verified Phase 5 checkpoint after the strict oracle correction
+
+## Phase 6 Security Engine
+
+- [x] Audit only the independent security boundary without modifying IDE, compiler, terminal, LLM repair, or validation modules
+- [x] Write tests first for AST, subprocess, filesystem, network, resource, dependency, sandbox-escape, findings, and scoring behavior
+- [x] Implement deterministic backend security analysis with exact finding details and remediation
+- [x] Implement weighted security scoring and exact CRITICAL, HIGH, MEDIUM, LOW risk levels
+- [x] Add authenticated security analysis evidence for owned sessions
+- [x] Implement the Security Findings Panel and complete Security Report
+- [x] Run security tests, full regression tests, type checks, and visual verification
+- [x] Verify no placeholders, mocks, simulated results, fake findings, or TODO comments in Phase 6 scope
+- [x] Save the Phase 6 checkpoint only after every acceptance criterion passes
+
+## Phase 6 Required Detection Corrections
+
+- [x] Add failing tests for shell=True, http.client, memory exhaustion, CPU exhaustion, and unused dependencies
+- [x] Implement shell=True and http.client detection
+- [x] Implement deterministic memory and CPU exhaustion detection
+- [x] Implement deterministic unused dependency analysis
+- [x] Re-run all tests and verify the Security Findings Panel still renders actual findings
+- [x] Save the verified Phase 6 checkpoint after the required detections pass
+
+- [x] Add a focused rendered Security Findings Panel test using corrected shell, HTTP, resource, and dependency findings
+- [x] Capture a post-correction visual verification of the Security tab
+- [x] Save the final verified Phase 6 checkpoint

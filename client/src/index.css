@@ -60,3 +60,14 @@ button { cursor: pointer; }
 .evidence-details summary { cursor: pointer; color: #9ddcaf; }
 .evidence-details pre { max-height: 100px; overflow: auto; margin: 8px 0 0; padding: 9px; background: #0b0f15; color: #c7d0dc; font: 10px/1.5 'JetBrains Mono', monospace; white-space: pre-wrap; }
 .evidence-code { max-height: 150px; overflow: auto; margin: 0; padding: 9px; background: #0b0f15; color: #c7d0dc; font: 10px/1.5 'JetBrains Mono', monospace; white-space: pre-wrap; }
+
+/* Phase 6 Security Engine */
+.security-category-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.security-category { display: grid; gap: 6px; padding: 10px; border: 1px solid #26313d; border-radius: 7px; background: #151b23; }
+.security-category strong { color: #cbd4df; font: 9px 'JetBrains Mono', monospace; }
+.security-category span { color: #778597; font-size: 10px; }
+.security-finding { padding: 10px 0; border-top: 1px solid #26313d; }
+.finding-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.security-finding p, .security-finding span, .security-finding small { display: block; margin: 5px 0 0; color: #9aa7b7; font-size: 10px; line-height: 1.45; }
+.security-finding small { color: #7fcb99; }
+@media (max-width: 900px) { .security-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
