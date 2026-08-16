@@ -145,4 +145,35 @@
 
 ## Phase 4 Checkpoint Gate
 
-- [ ] Save a new Phase 4 checkpoint after the final 51-test pass and visual verification
+- [x] Save a new Phase 4 checkpoint after the final 51-test pass and visual verification
+
+## Phase 5 Validation Evidence
+
+- [x] Audit only the independent validation boundary without modifying IDE, compiler, terminal, or LLM repair behavior
+- [x] Write tests first for deterministic syntax and execution evidence
+- [x] Write tests first for generated tests, sanitization, test output, coverage, mutation, differential results, reliability score, and decision reasons
+- [x] Implement backend validation evidence structures and deterministic report generation
+- [x] Implement the Validation Evidence Panel showing why a repair was accepted or rejected
+- [x] Run real-code validation tests and the complete suite; fix every failure
+- [x] Verify no placeholders, mocks, simulated validation, fake results, or TODO comments in the Phase 5 scope
+- [x] Save the Phase 5 checkpoint only after every acceptance criterion passes
+
+## Phase 5 Production-Quality Corrections
+
+- [x] Replace pseudo-generated assertions with meaningful deterministic happy-path, edge-case, boundary-value, and invalid-input tests derived from the candidate
+- [x] Execute generated tests with a real available runner or fail closed with an explicit unsupported-runtime result
+- [x] Implement actual deterministic coverage collection and expose statement, branch, and function percentages when supported
+- [x] Integrate actual security findings and risk reasons into validation evidence instead of hardcoded UI text
+- [x] Display generated test files and complete coverage values in the Validation Evidence Panel
+- [x] Re-run focused and full tests after the corrections and fix every failure
+- [x] Save a verified Phase 5 checkpoint after all production-quality corrections pass
+
+## Phase 5 Final Correctness Corrections
+
+- [x] Constrain generated validation to supported Python entrypoints and derive expected behavior from the candidate, failing closed when semantics cannot be inferred
+- [x] Replace heuristic branch and function percentages with real deterministic instrumentation or explicit unsupported metrics
+- [x] Run the complete regression suite after the final corrections
+- [x] Read the complete TODO and save the verified Phase 5 checkpoint
+
+- [x] Remove the baseline-output fallback from generated test oracle inference and fail closed for unsupported semantics
+- [x] Save the final verified Phase 5 checkpoint after the strict oracle correction

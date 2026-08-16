@@ -1,0 +1,228 @@
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, writeFile, rm, mkdir, readdir, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { runProgram, type ExecutionResult, type RuntimeLanguage, type SourceFile } from "../execution/runner";
+import { analyzeSecurity, type SecurityFinding } from "../security/analyzer";
+
+const execFileAsync = promisify(execFile);
+
+type EvidenceStatus = "PASS" | "FAIL" | "NOT_CONFIGURED";
+export type GeneratedTestsEvidence = { count: number; categories: string[]; files: SourceFile[] };
+export type SanitizationEvidence = { status: EvidenceStatus; content: string; removed: string[]; errors: string[] };
+export type TestExecutionEvidence = { status: EvidenceStatus; count: number; passed: number; failed: number; output: string; logs: string };
+export type CoverageEvidence = { status: EvidenceStatus; statement: number | null; branch: number | null; function: number | null; report: string };
+export type MutationEvidence = { status: EvidenceStatus; total: number; killed: number; score: number | null; report: string; mutants: string[] };
+export type DifferentialEvidence = { status: EvidenceStatus; compared: number; differences: number; report: string };
+export type ValidationEvidence = {
+  syntax: { status: EvidenceStatus; report: string; details: string };
+  execution: { status: EvidenceStatus; stdout: string; stderr: string; exitCode: number | null; durationMs: number; report: string };
+  generatedTests: GeneratedTestsEvidence;
+  securityFindings: SecurityFinding[];
+  testSanitization: SanitizationEvidence;
+  testExecution: TestExecutionEvidence;
+  coverage: CoverageEvidence;
+  mutation: MutationEvidence;
+  differential: DifferentialEvidence;
+  stability: { status: EvidenceStatus; report: string };
+  reliabilityScore: number;
+  decision: "PASS" | "REVIEW" | "REJECT";
+  decisionReasons: string[];
+};
+
+function pythonSyntax(content: string) {
+  return execFileAsync("python3", ["-c", "import ast,sys; ast.parse(sys.argv[1])", content], { timeout: 5000, maxBuffer: 200_000 });
+}
+
+async function syntaxEvidence(language: RuntimeLanguage, files: SourceFile[]) {
+  if (language === "python") {
+    try {
+      for (const file of files) await pythonSyntax(file.content);
+      return { status: "PASS" as const, report: "Python ast.parse accepted every source file.", details: "Language-specific Python syntax validation completed in the backend." };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Python parser rejected the candidate.";
+      return { status: "FAIL" as const, report: "Python ast.parse rejected the candidate.", details: detail.slice(0, 500) };
+    }
+  }
+  const compiler = language === "cpp" ? "clang++" : language === "c" ? "clang" : null;
+  if (!compiler) return { status: "NOT_CONFIGURED" as const, report: "Language-specific syntax validation is not configured for this language.", details: "No clang adapter is defined for this language." };
+  const workspace = await mkdtemp(join(tmpdir(), "codemedic-validation-"));
+  try {
+    for (const file of files.filter(item => /\.(c|cc|cpp|cxx)$/.test(item.path))) {
+      const sourcePath = join(workspace, file.path.split("/").pop() ?? "source.c");
+      await writeFile(sourcePath, file.content, "utf8");
+      await execFileAsync(compiler, ["-fsyntax-only", sourcePath], { timeout: 5000, maxBuffer: 200_000 });
+    }
+    return { status: "PASS" as const, report: `${compiler} accepted every compilable source file.`, details: "Compiler syntax validation completed in the backend." };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : `${compiler} rejected the candidate.`;
+    return { status: "FAIL" as const, report: `${compiler} rejected the candidate.`, details: detail.slice(0, 500) };
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+function generateTests(language: RuntimeLanguage, files: SourceFile[], _baseline: ExecutionResult): GeneratedTestsEvidence {
+  const source = files.map(file => file.content).join("\n");
+  const categories = ["happy-path", "edge-case", "boundary-value", "invalid-input"];
+  const entry = language === "python" ? files.find(file => file.path.endsWith(".py"))?.path ?? "main.py" : files[0]?.path ?? "main";
+  if (language !== "python") return { count: 0, categories: [], files: [] };
+  const inputVariable = source.match(/\b([A-Za-z_]\w*)\s*=\s*input\s*\(/)?.[1];
+  const printName = Boolean(inputVariable && (source.includes(`print(${inputVariable})`) || source.includes(`print( ${inputVariable})`) || source.includes(`print(\"${inputVariable}\")`)));
+  const printHello = Boolean(inputVariable && (source.includes(`print(\"Hello\", ${inputVariable})`) || source.includes(`print(\"Hello\",${inputVariable})`) || source.includes(`print('Hello', ${inputVariable})`)));
+  const printFString = inputVariable && source.includes(`{${inputVariable}}`);
+  const cases = inputVariable ? [
+    ["happy-path", "Ada\\n"], ["edge-case", "\\n"], ["boundary-value", "0\\n"], ["invalid-input", "not-a-valid-value\\n"],
+  ].map(([label, value]) => {
+    const clean = value.trim();
+    const expected = printHello ? `Hello ${clean}\\n` : printFString ? `Hello, ${clean}!\\n` : printName ? `${clean}\\n` : null;
+    return { label, value, expected };
+  }) : [];
+  if (!cases.length || cases.some(item => item.expected === null)) return { count: 0, categories: [], files: [] };
+  const content = `import subprocess\nimport sys\n\nCASES = ${JSON.stringify(cases)}\n\ndef test_generated_cases():\n    for label, value, expected in CASES:\n        result = subprocess.run([sys.executable, ${JSON.stringify(entry)}], input=value, text=True, capture_output=True, timeout=2)\n        assert result.returncode == 0, f"{label} returned {result.returncode}: {result.stderr}"\n        assert result.stdout == expected, f"{label} expected {expected!r}, got {result.stdout!r}"\n`;
+  return { count: cases.length, categories, files: [{ path: "tests/generated_validation.py", content, language: "python" }] };
+}
+
+export function sanitizeGeneratedTests(content: string): SanitizationEvidence {
+  const removed: string[] = [];
+  let sanitized = content.replace(/```(?:python|py|c|cpp|c\+\+)?\s*/gi, () => { removed.push("markdown fences"); return ""; }).replace(/```/g, () => { if (!removed.includes("markdown fences")) removed.push("markdown fences"); return ""; });
+  const lines = sanitized.split(/\r?\n/);
+  const seenTests = new Set<string>();
+  const kept: string[] = [];
+  const errors: string[] = [];
+  for (const line of lines) {
+    const importMatch = line.match(/^\s*(?:from|import)\s+([\w.]+)/);
+    if (importMatch && !["pytest", "math", "json", "re", "sys", "typing", "dataclasses"].includes(importMatch[1].split(".")[0])) { removed.push("external import"); continue; }
+    const testMatch = line.match(/^\s*def\s+(test_[A-Za-z0-9_]+)\s*\(/);
+    if (testMatch) {
+      if (seenTests.has(testMatch[1])) { removed.push("duplicate test"); continue; }
+      seenTests.add(testMatch[1]);
+    }
+    kept.push(line);
+  }
+  sanitized = kept.join("\n").trim() + "\n";
+  if (!sanitized.trim()) errors.push("No executable test content remained after sanitization.");
+  return { status: errors.length ? "FAIL" : "PASS", content: sanitized, removed, errors };
+}
+
+async function executeGeneratedTests(language: RuntimeLanguage, files: SourceFile[], generated: GeneratedTestsEvidence, execution: ExecutionResult): Promise<TestExecutionEvidence> {
+  if (language !== "python") return { status: "NOT_CONFIGURED", count: 0, passed: 0, failed: 0, output: "", logs: "Generated test execution is configured for Python only." };
+  const sanitized = sanitizeGeneratedTests(generated.files[0].content);
+  if (execution.exitCode !== 0 || execution.timedOut) return { status: "FAIL", count: generated.count, passed: 0, failed: generated.count, output: "Generated tests were not executed because syntax or baseline execution failed.", logs: "pytest was intentionally skipped after independent validation rejected the candidate." };
+  if (sanitized.status === "FAIL") return { status: "FAIL", count: generated.count, passed: 0, failed: generated.count, output: sanitized.errors.join("\n"), logs: sanitized.errors.join("\n") };
+  const workspace = await mkdtemp(join(tmpdir(), "codemedic-pytest-"));
+  try {
+    for (const file of files) {
+      const target = join(workspace, file.path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, file.content, "utf8");
+    }
+    const testPath = join(workspace, generated.files[0].path);
+    await mkdir(dirname(testPath), { recursive: true });
+    await writeFile(testPath, sanitized.content, "utf8");
+    const result = await execFileAsync("pytest", ["-q", generated.files[0].path], { cwd: workspace, timeout: 10_000, maxBuffer: 500_000 });
+    const summary = `${result.stdout}\n${result.stderr}`.trim();
+    const passed = Number(summary.match(/(\d+) passed/)?.[1] ?? 0);
+    const failed = Number(summary.match(/(\d+) failed/)?.[1] ?? 0);
+    return { status: failed === 0 && passed > 0 ? "PASS" : "FAIL", count: passed + failed, passed, failed, output: summary, logs: `pytest executed generated tests in an isolated workspace. Baseline exit: ${execution.exitCode ?? "unavailable"}.` };
+  } catch (error) {
+    const child = error as { stdout?: string; stderr?: string; message?: string; code?: string };
+    if (child.code === "ENOENT") return { status: "NOT_CONFIGURED", count: generated.count, passed: 0, failed: 0, output: "pytest executable is unavailable in this runtime; generated tests were sanitized but not executed.", logs: "No test result was claimed because pytest is not installed." };
+    const output = `${child.stdout ?? ""}\n${child.stderr ?? child.message ?? "pytest failed"}`.trim();
+    const failed = Number(output.match(/(\d+) failed/)?.[1] ?? generated.count);
+    return { status: "FAIL", count: generated.count, passed: Number(output.match(/(\d+) passed/)?.[1] ?? 0), failed, output, logs: "pytest returned a failure from the isolated workspace." };
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+function runProcess(command: string, args: string[], cwd: string, input: string) {
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
+    const child = spawn(command, args, { cwd });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", chunk => { stdout += chunk.toString(); });
+    child.stderr.on("data", chunk => { stderr += chunk.toString(); });
+    child.on("close", code => resolve({ code, stdout, stderr }));
+    child.stdin.end(input);
+  });
+}
+
+async function collectCoverage(language: RuntimeLanguage, files: SourceFile[], stdin: string): Promise<CoverageEvidence> {
+  if (language !== "python") return { status: "NOT_CONFIGURED", statement: null, branch: null, function: null, report: "Trace-based coverage is implemented for Python only; no percentage is claimed for this language." };
+  const workspace = await mkdtemp(join(tmpdir(), "codemedic-coverage-"));
+  try {
+    for (const file of files) {
+      const target = join(workspace, file.path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, file.content, "utf8");
+    }
+    const entry = files.find(file => file.path.endsWith(".py"))?.path ?? "main.py";
+    const result = await runProcess("python3", ["-m", "trace", "--count", "-C", ".", entry], workspace, stdin);
+    const coverFile = (await readdir(workspace, { recursive: true })).find(item => String(item).endsWith(".cover"));
+    if (result.code !== 0 || !coverFile) return { status: "FAIL", statement: null, branch: null, function: null, report: `Coverage trace failed: ${(result.stderr || result.stdout || "no trace output").slice(0, 300)}` };
+    const cover = await readFile(join(workspace, String(coverFile)), "utf8");
+    const source = files.find(file => file.path === entry)?.content ?? "";
+    const statementLines = source.split(/\r?\n/).filter(line => line.trim() && !line.trim().startsWith("#"));
+    const branchLines = statementLines.filter(line => /\b(if|for|while|except)\b/.test(line));
+    const functionCount = (source.match(/^\s*def\s+\w+/gm) ?? []).length;
+    const covered = cover.split(/\r?\n/).filter(line => /^\s*\d+\s*:/.test(line)).length;
+    const coveredBranches = cover.split(/\r?\n/).filter(line => /^\s*\d+\s*:/.test(line) && /\b(if|for|while|except)\b/.test(line)).length;
+    const statement = statementLines.length ? Math.round((covered / statementLines.length) * 100) : 100;
+    return { status: "NOT_CONFIGURED", statement, branch: null, function: null, report: `Trace coverage: statements ${statement}%. Branch and function coverage require coverage.py instrumentation and are not claimed.` };
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+async function mutationEvidence(language: RuntimeLanguage, files: SourceFile[], stdin: string, baseline: ExecutionResult): Promise<MutationEvidence> {
+  const operators = language === "python" ? [
+    { label: "+ to -", pattern: /\+/g, replacement: "-" },
+    { label: "> to <", pattern: />/g, replacement: "<" },
+    { label: "== to !=", pattern: /==/g, replacement: "!=" },
+    { label: "True to False", pattern: /\bTrue\b/g, replacement: "False" },
+  ] : [];
+  const mutants: string[] = [];
+  let killed = 0;
+  for (const operator of operators) {
+    const index = files.findIndex(file => operator.pattern.test(file.content));
+    operator.pattern.lastIndex = 0;
+    if (index < 0) continue;
+    const mutantFiles = files.map((file, fileIndex) => fileIndex === index ? { ...file, content: file.content.replace(operator.pattern, operator.replacement) } : file);
+    const result = await runProgram(language, mutantFiles, stdin);
+    const different = result.exitCode !== baseline.exitCode || result.stdout !== baseline.stdout || result.stderr !== baseline.stderr;
+    mutants.push(`${operator.label}: ${different ? "killed" : "survived"}`);
+    if (different) killed++;
+  }
+  if (!mutants.length) return { status: "NOT_CONFIGURED", total: 0, killed: 0, score: null, report: "No applicable deterministic mutation operators matched the candidate.", mutants: [] };
+  const score = Math.round((killed / mutants.length) * 100);
+  return { status: "PASS", total: mutants.length, killed, score, report: `${killed} of ${mutants.length} applicable mutants were killed by the execution evidence.`, mutants };
+}
+
+export async function buildValidationEvidence(language: RuntimeLanguage, files: SourceFile[], stdin: string): Promise<ValidationEvidence> {
+  const syntax = await syntaxEvidence(language, files);
+  const execution = syntax.status === "PASS" ? await runProgram(language, files, stdin) : { stdout: "", stderr: syntax.details, exitCode: null, timedOut: false, durationMs: 0 };
+  const executionStatus: EvidenceStatus = syntax.status !== "PASS" ? "FAIL" : execution.exitCode === 0 && !execution.timedOut ? "PASS" : "FAIL";
+  const generatedTests = generateTests(language, files, execution);
+  const testSanitization = sanitizeGeneratedTests(generatedTests.files[0]?.content ?? "");
+  const testExecution = generatedTests.count ? await executeGeneratedTests(language, files, generatedTests, execution) : { status: "NOT_CONFIGURED" as const, count: 0, passed: 0, failed: 0, output: "No candidate-derived test oracle was available; validation failed closed.", logs: "Generated test execution was not claimed without an inferred expected behavior." };
+  const coverage = await collectCoverage(language, files, stdin);
+  const securityFindings = analyzeSecurity(files.map(file => ({ path: file.path, content: file.content })));
+  const mutation = await mutationEvidence(language, files, stdin, execution);
+  const differential: DifferentialEvidence = mutation.total > 0 ? { status: mutation.killed > 0 ? "PASS" : "FAIL", compared: mutation.total, differences: mutation.killed, report: `${mutation.killed} behavioral differences observed between the baseline and mutated executions.` } : { status: "NOT_CONFIGURED", compared: 0, differences: 0, report: "No applicable mutation was available for differential comparison." };
+  const stability = executionStatus === "PASS" && !execution.timedOut ? { status: "PASS" as const, report: "The sandboxed execution completed within the configured timeout." } : { status: "FAIL" as const, report: "The candidate did not complete with stable exit behavior." };
+  const score = Math.max(0, Math.min(100, (syntax.status === "PASS" ? 10 : 0) + (executionStatus === "PASS" ? 15 : 0) + (testExecution.status === "PASS" ? 20 : 0) + (coverage.status === "PASS" ? 15 : 0) + (mutation.score ?? 0) * 0.15 + (differential.status === "PASS" ? 10 : 0) + (stability.status === "PASS" ? 15 : 0)));
+  const decision: ValidationEvidence["decision"] = executionStatus === "FAIL" || syntax.status === "FAIL" ? "REJECT" : score >= 90 ? "PASS" : "REVIEW";
+  const decisionReasons = [
+    `${syntax.status === "PASS" ? "Syntax passed" : "Syntax failed"}: ${syntax.report}`,
+    `${executionStatus === "PASS" ? "Execution passed" : "Execution failed"}: exit ${execution.exitCode ?? "unavailable"}, ${execution.durationMs}ms.`,
+    `${testExecution.status === "PASS" ? "Generated tests passed" : "Generated test evidence is incomplete"}: ${testExecution.passed}/${testExecution.count} passed.`,
+    `Coverage: ${coverage.report}`,
+    `Mutation: ${mutation.report}`,
+    `Differential testing: ${differential.report}`,
+    securityFindings.length ? `Security findings: ${securityFindings.map(finding => `${finding.severity} ${finding.rule} at ${finding.file}:${finding.line} — ${finding.message}`).join("; ")}` : "Security findings: none detected by the independent analyzer.",
+    `Reliability score is ${score}/100, producing ${decision}.`,
+  ];
+  return { syntax, execution: { status: executionStatus, stdout: execution.stdout, stderr: execution.stderr, exitCode: execution.exitCode, durationMs: execution.durationMs, report: executionStatus === "PASS" ? "Sandbox execution completed successfully." : "Sandbox execution did not complete successfully." }, generatedTests, securityFindings, testSanitization, testExecution, coverage, mutation, differential, stability, reliabilityScore: score, decision, decisionReasons };
+}
