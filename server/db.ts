@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   executionRuns,
+  llmRepairHistory,
   InsertUser,
   repairFiles,
   repairResults,
@@ -82,4 +83,17 @@ export async function listOwnedSessions(userId: number) {
   return db.select().from(repairSessions).where(eq(repairSessions.userId, userId)).orderBy(desc(repairSessions.updatedAt));
 }
 
-export { executionRuns, repairFiles, repairResults, repairSessions };
+export async function listOwnedLlmRepairHistory(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(llmRepairHistory).where(eq(llmRepairHistory.userId, userId)).orderBy(desc(llmRepairHistory.createdAt));
+}
+
+export async function getOwnedLlmRepairHistory(userId: number, historyId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(llmRepairHistory).where(and(eq(llmRepairHistory.id, historyId), eq(llmRepairHistory.userId, userId))).limit(1);
+  return rows[0];
+}
+
+export { executionRuns, llmRepairHistory, repairFiles, repairResults, repairSessions };

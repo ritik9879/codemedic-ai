@@ -14,6 +14,9 @@ vi.mock("@/lib/trpc", () => ({ trpc: {
   useUtils: () => ({ workspace: { listHistory: { invalidate: vi.fn() }, get: { fetch: vi.fn(async () => null) } } }),
   workspace: {
     listHistory: { useQuery: () => ({ data: [] }) },
+    repairModels: { useQuery: () => ({ data: ["openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen/qwen3.6-27b"] }) },
+    listRepairHistory: { useQuery: () => ({ data: [], refetch: vi.fn(async () => ({ data: [] })) }) },
+    getRepairHistory: { useQuery: () => ({ data: null }) },
     create: { useMutation: () => ({ mutateAsync: createAsync, isPending: false }) },
     save: { useMutation: () => ({ mutateAsync: saveAsync, isPending: false }) },
     run: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },

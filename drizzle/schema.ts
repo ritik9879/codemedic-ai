@@ -54,6 +54,18 @@ export const executionRuns = mysqlTable("execution_runs", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+export const llmRepairHistory = mysqlTable("llm_repair_history", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  sessionId: int("sessionId").notNull(),
+  model: varchar("model", { length: 120 }).notNull(),
+  originalFiles: json("originalFiles").notNull(),
+  repairedFiles: json("repairedFiles").notNull(),
+  explanation: text("explanation").notNull(),
+  diff: text("diff").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
 export const repairResults = mysqlTable("repair_results", {
   id: int("id").autoincrement().primaryKey(),
   sessionId: int("sessionId").notNull(),
@@ -75,3 +87,4 @@ export type RepairSession = typeof repairSessions.$inferSelect;
 export type RepairFile = typeof repairFiles.$inferSelect;
 export type ExecutionRun = typeof executionRuns.$inferSelect;
 export type RepairResult = typeof repairResults.$inferSelect;
+export type LlmRepairHistory = typeof llmRepairHistory.$inferSelect;

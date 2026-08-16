@@ -125,3 +125,24 @@
 - [x] Add an executable sustained-I/O test proving the interactive terminal remains responsive and does not freeze
 - [x] Run a final compiler-terminal source audit for TODO, placeholder, mock, fake-output, and simulation markers
 - [x] Save a new Phase 3 checkpoint after the final passing suite and audit
+
+## Phase 4 LLM Repair Engine
+
+- [x] Audit only Phase 4 repair boundaries and preserve IDE, compiler, terminal, validation, security, verdict, and history behavior outside repair additions
+- [x] Verify supported model availability and Groq-backed server configuration
+- [x] Write tests first for repair-only LLM output with no validation or scoring responsibility
+- [x] Write tests first for model selection, explanations, original/repaired comparison, diff output, and authenticated repair history
+- [x] Implement Repair Center with real model selection and Repair with LLM action
+- [x] Implement repair-only orchestration and structured explanation output
+- [x] Implement persistent, user-scoped repair history and comparison view
+- [x] Run all tests and fix every failure before completion
+- [x] Verify no placeholders, mock repairs, simulated responses, fake patches, or TODO comments in the Phase 4 scope
+- [x] Save the Phase 4 checkpoint only after all acceptance criteria pass
+
+## Phase 4 Final Cleanup
+
+- [x] Remove the remaining placeholder attribute from the touched workspace UI and rerun the full suite
+
+## Phase 4 Checkpoint Gate
+
+- [ ] Save a new Phase 4 checkpoint after the final 51-test pass and visual verification
