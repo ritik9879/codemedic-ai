@@ -202,3 +202,51 @@
 - [x] Add a focused rendered Security Findings Panel test using corrected shell, HTTP, resource, and dependency findings
 - [x] Capture a post-correction visual verification of the Security tab
 - [x] Save the final verified Phase 6 checkpoint
+
+## Phase 7 Project and Persistence Platform
+
+- [x] Audit existing schema, workspace, history, version, and comparison boundaries without modifying completed engines
+- [x] Define normalized user-scoped project, file, version, history, execution, terminal, and recovery data models
+- [x] Write tests first for project CRUD, nested files, import/export, duplication, ownership, and search
+- [x] Write tests first for snapshots, restore, compare, undo/redo, autosave, crash recovery, and session recovery
+- [x] Implement database-backed project and workspace management
+- [x] Implement version control and side-by-side code comparison
+- [x] Implement persistent repair, validation, security, execution, and terminal history
+- [x] Implement autosave, crash recovery, session recovery, import/export, and search
+- [x] Run all database, backend, frontend, ownership, and regression tests
+- [x] Verify no placeholders, mocks, simulated database operations, fake outputs, or TODO comments in Phase 7 scope
+- [x] Save the Phase 7 checkpoint only after every acceptance criterion passes
+
+## Phase 7 Final Correctness Corrections
+
+- [x] Add backend tests for project CRUD, duplication, ownership, version restore/compare, and project search
+- [x] Add tests for autosave, crash recovery, and session recovery behavior
+- [x] Add tests for project-scoped validation/security history and execution/session history contracts
+- [x] Implement explicit recovery metadata and database-backed session recovery without changing completed engines
+- [x] Implement and test a side-by-side version comparison view with added, removed, and modified line highlighting
+- [x] Complete project/file/code search coverage and verify persisted project workflows
+- [x] Run the final complete suite and type check
+- [x] Read the complete TODO and save the final verified Phase 7 checkpoint
+
+## Phase 7 Database Integration Verification
+
+- [x] Add real database-backed project CRUD, duplicate, rename, delete, and ownership integration tests
+- [x] Add real database-backed version create, restore, compare, recovery, and search integration tests
+- [x] Add project-scoped validation/security history persistence integration tests
+- [x] Add execution and terminal session history contract tests or document the no-touch boundary explicitly
+- [x] Add persisted reload/reopen workflow coverage
+- [x] Run the complete suite, read the complete TODO, and save the final verified Phase 7 checkpoint
+
+- [x] Add projectId to execution history and persist project-scoped execution runs through the existing workspace run procedure
+- [x] Include project-scoped execution runs in Project history and test the persisted contract
+- [x] Re-run the complete suite, read the complete TODO, and save the final Phase 7 checkpoint
+
+## Phase 7 Final Backend Verification
+
+- [x] Add a real database-backed rename and ownership integration assertion
+- [x] Add a real database-backed project.compare integration assertion
+- [x] Add persisted reload/reopen assertions after saving a project
+- [x] Read the final TODO and save the verified Phase 7 checkpoint
+
+- [x] Assert reopened persisted file content and active path, not only project name
+- [x] Read the complete TODO after this assertion and save the final Phase 7 checkpoint

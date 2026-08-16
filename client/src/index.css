@@ -71,3 +71,28 @@ button { cursor: pointer; }
 .security-finding p, .security-finding span, .security-finding small { display: block; margin: 5px 0 0; color: #9aa7b7; font-size: 10px; line-height: 1.45; }
 .security-finding small { color: #7fcb99; }
 @media (max-width: 900px) { .security-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.project-select { min-width: 150px; max-width: 190px; height: 32px; padding: 0 28px 0 10px; border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 6px; background: #11151d; color: #c7d0dc; font: inherit; font-size: 12px; }
+.project-select:focus-visible { outline: 2px solid #75e0a0; outline-offset: 2px; }
+.topbar-actions { gap: 6px; }
+.topbar-actions button { white-space: nowrap; }
+@media (max-width: 900px) { .topbar-actions button:nth-of-type(n+3) { display: none; } }
+
+.version-selects { display: flex; gap: 8px; margin: 10px 0 14px; }
+.version-selects select { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 6px; background: #11151d; color: #c7d0dc; font: inherit; font-size: 12px; }
+.version-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.version-comparison section { min-width: 0; overflow: hidden; border: 1px solid rgba(148, 163, 184, 0.12); border-radius: 6px; background: #0d1118; }
+.version-line { display: grid; grid-template-columns: 28px 70px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 4px 8px; border-top: 1px solid rgba(148, 163, 184, 0.06); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.version-line-number { color: #64748b; text-align: right; }
+.version-line strong { font-size: 9px; letter-spacing: .08em; }
+.version-line code { overflow-wrap: anywhere; color: #cbd5e1; }
+.version-removed { background: rgba(248, 113, 113, .12); }
+.version-removed strong { color: #f87171; }
+.version-added { background: rgba(74, 222, 128, .11); }
+.version-added strong { color: #4ade80; }
+.version-modified { background: rgba(251, 191, 36, .1); }
+.version-modified strong { color: #fbbf24; }
+.version-unchanged strong { color: #64748b; }
+.finding { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid rgba(148, 163, 184, .1); }
+.finding small { color: #94a3b8; overflow-wrap: anywhere; }
+@media (max-width: 780px) { .version-comparison { grid-template-columns: 1fr; } .version-selects { flex-direction: column; } }

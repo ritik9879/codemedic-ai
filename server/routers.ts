@@ -5,10 +5,12 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, listOwnedLlmRepairHistory, listOwnedSessions, llmRepairHistory, repairFiles, repairResults, repairSessions, executionRuns } from "./db";
+import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCode, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
 import { buildValidationEvidence } from "./validation/evidence";
 import { analyzeSecurityReport } from "./security/analyzer";
+import { compareProjectVersions, createProject, createProjectVersion, deleteProject, duplicateProject, getLatestProjectRecovery, getOwnedProject, getOwnedProjectBundle, getProjectHistory, listOwnedProjects, recoverLatestProject, renameProject, restoreProjectVersion, saveProject, saveProjectRecovery, searchOwnedProjects, type ProjectFileInput } from "./project";
 
 const language = z.enum(["python", "javascript", "typescript", "java", "cpp"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
@@ -17,6 +19,9 @@ export function isSafeFilePath(path: string) { return /^[\w./-]+$/.test(path) &&
 const fileInput = z.object({ path: z.string().min(1).max(240).refine(isSafeFilePath, "Invalid or unsafe file path"), content: z.string().max(100_000), language: z.string().optional() });
 const fileListInput = z.array(fileInput).min(1).max(20).superRefine((files, ctx) => { const paths = new Set<string>(); files.forEach((file, index) => { if (paths.has(file.path)) ctx.addIssue({ code: "custom", path: [index, "path"], message: "Duplicate file path" }); paths.add(file.path); }); });
 const sessionInput = z.object({ title: z.string().min(1).max(160), language, files: fileListInput, activePath: z.string().optional() });
+const projectFileListInput = z.array(fileInput).min(1).max(100).superRefine((files, ctx) => { const paths = new Set<string>(); files.forEach((file, index) => { if (paths.has(file.path)) ctx.addIssue({ code: "custom", path: [index, "path"], message: "Duplicate file path" }); paths.add(file.path); }); });
+const projectInput = z.object({ name: z.string().min(1).max(160), description: z.string().max(10_000).optional(), files: projectFileListInput, activePath: z.string().min(1) });
+const toProjectFiles = (files: z.infer<typeof projectFileListInput>): ProjectFileInput[] => files.map(file => ({ path: file.path, content: file.content, language: file.language ?? "text" }));
 
 async function requireDb() {
   const db = await getDb();
@@ -33,6 +38,23 @@ export const appRouter = router({
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
+  }),
+  project: router({
+    list: protectedProcedure.query(({ ctx }) => listOwnedProjects(ctx.user.id)),
+    get: protectedProcedure.input(z.object({ projectId: z.number().int().positive() })).query(({ ctx, input }) => getOwnedProjectBundle(ctx.user.id, input.projectId)),
+    create: protectedProcedure.input(projectInput).mutation(({ ctx, input }) => createProject(ctx.user.id, input.name, input.description, toProjectFiles(input.files), input.activePath)),
+    save: protectedProcedure.input(z.object({ projectId: z.number().int().positive() }).merge(projectInput)).mutation(({ ctx, input }) => saveProject(ctx.user.id, input.projectId, input.name, input.description, toProjectFiles(input.files), input.activePath)),
+    rename: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), name: z.string().min(1).max(160) })).mutation(({ ctx, input }) => renameProject(ctx.user.id, input.projectId, input.name)),
+    createVersion: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), label: z.string().min(1).max(160), snapshot: projectInput })).mutation(({ ctx, input }) => createProjectVersion(ctx.user.id, input.projectId, input.label, { projectName: input.snapshot.name, files: toProjectFiles(input.snapshot.files), activePath: input.snapshot.activePath })),
+    restoreVersion: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), versionId: z.number().int().positive() })).mutation(({ ctx, input }) => restoreProjectVersion(ctx.user.id, input.projectId, input.versionId)),
+    duplicate: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), name: z.string().min(1).max(160) })).mutation(({ ctx, input }) => duplicateProject(ctx.user.id, input.projectId, input.name)),
+    delete: protectedProcedure.input(z.object({ projectId: z.number().int().positive() })).mutation(({ ctx, input }) => deleteProject(ctx.user.id, input.projectId)),
+    search: protectedProcedure.input(z.object({ query: z.string().min(1).max(200) })).query(({ ctx, input }) => searchOwnedProjects(ctx.user.id, input.query)),
+    history: protectedProcedure.input(z.object({ projectId: z.number().int().positive() })).query(({ ctx, input }) => getProjectHistory(ctx.user.id, input.projectId)),
+    compare: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), beforeVersionId: z.number().int().positive(), afterVersionId: z.number().int().positive() })).query(({ ctx, input }) => compareProjectVersions(ctx.user.id, input.projectId, input.beforeVersionId, input.afterVersionId)),
+    saveRecovery: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), snapshot: projectInput, reason: z.enum(["browser-crash", "session-recovery", "autosave"]) })).mutation(({ ctx, input }) => saveProjectRecovery(ctx.user.id, input.projectId, { projectName: input.snapshot.name, files: toProjectFiles(input.snapshot.files), activePath: input.snapshot.activePath }, input.reason)),
+    latestRecovery: protectedProcedure.input(z.object({ projectId: z.number().int().positive() })).query(({ ctx, input }) => getLatestProjectRecovery(ctx.user.id, input.projectId)),
+    recover: protectedProcedure.input(z.object({ projectId: z.number().int().positive() })).mutation(({ ctx, input }) => recoverLatestProject(ctx.user.id, input.projectId)),
   }),
   workspace: router({
     listHistory: protectedProcedure.query(({ ctx }) => listOwnedSessions(ctx.user.id)),
@@ -53,22 +75,27 @@ export const appRouter = router({
       await db.insert(repairFiles).values(input.files.map(file => ({ sessionId: input.sessionId, path: file.path, content: file.content, language: file.language ?? input.language, isActive: file.path === (input.activePath ?? input.files[0].path) ? 1 : 0 })));
       return getOwnedSessionBundle(ctx.user.id, input.sessionId);
     }),
-    securityAnalyze: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), files: fileListInput })).mutation(async ({ ctx, input }) => {
+    securityAnalyze: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), files: fileListInput })).mutation(async ({ ctx, input }) => {
       const session = await getOwnedSession(ctx.user.id, input.sessionId);
       if (!session) throw new Error("Session not found");
-      return analyzeSecurityReport(input.files.map(file => ({ path: file.path, content: file.content })));
+      const report = await analyzeSecurityReport(input.files.map(file => ({ path: file.path, content: file.content })));
+      if (input.projectId) { const db = await requireDb(); if (!await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); await db.insert(securityHistory).values({ projectId: input.projectId, userId: ctx.user.id, report }); }
+      return report;
     }),
-    validate: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
+    validate: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
       const session = await getOwnedSession(ctx.user.id, input.sessionId);
       if (!session) throw new Error("Session not found");
-      return buildValidationEvidence(session.language as RuntimeLanguage, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
+      const evidence = await buildValidationEvidence(session.language as RuntimeLanguage, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
+      if (input.projectId) { const db = await requireDb(); if (!await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); await db.insert(validationHistory).values({ projectId: input.projectId, userId: ctx.user.id, evidence }); }
+      return evidence;
     }),
-    run: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
+    run: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       const bundle = await getOwnedSessionBundle(ctx.user.id, input.sessionId);
       if (!bundle) throw new Error("Session not found");
+      if (input.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found");
       const result = await runProgram(bundle.session.language as RuntimeLanguage, bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
-      await db.insert(executionRuns).values({ sessionId: input.sessionId, phase: "ORIGINAL", stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode, timedOut: result.timedOut ? 1 : 0, durationMs: result.durationMs });
+      await db.insert(executionRuns).values({ sessionId: input.sessionId, projectId: input.projectId ?? null, phase: "ORIGINAL", stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode, timedOut: result.timedOut ? 1 : 0, durationMs: result.durationMs });
       return result;
     }),
     repairModels: protectedProcedure.query(() => SUPPORTED_REPAIR_MODELS),

@@ -45,6 +45,7 @@ export const repairFiles = mysqlTable("repair_files", {
 export const executionRuns = mysqlTable("execution_runs", {
   id: int("id").autoincrement().primaryKey(),
   sessionId: int("sessionId").notNull(),
+  projectId: int("projectId"),
   phase: mysqlEnum("phase", ["ORIGINAL", "VALIDATION"]).notNull(),
   stdout: text("stdout").notNull(),
   stderr: text("stderr").notNull(),
@@ -88,3 +89,75 @@ export type RepairFile = typeof repairFiles.$inferSelect;
 export type ExecutionRun = typeof executionRuns.$inferSelect;
 export type RepairResult = typeof repairResults.$inferSelect;
 export type LlmRepairHistory = typeof llmRepairHistory.$inferSelect;
+
+export const projects = mysqlTable("projects", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 160 }).notNull(),
+  description: text("description"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const projectFiles = mysqlTable("project_files", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  path: varchar("path", { length: 240 }).notNull(),
+  language: varchar("language", { length: 32 }).notNull(),
+  content: text("content").notNull(),
+  isActive: int("isActive").default(0).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const projectVersions = mysqlTable("project_versions", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  userId: int("userId").notNull(),
+  label: varchar("label", { length: 160 }).notNull(),
+  snapshot: json("snapshot").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const validationHistory = mysqlTable("validation_history", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  userId: int("userId").notNull(),
+  evidence: json("evidence").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const securityHistory = mysqlTable("security_history", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  userId: int("userId").notNull(),
+  report: json("report").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const terminalSessions = mysqlTable("terminal_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  userId: int("userId").notNull(),
+  status: mysqlEnum("status", ["RUNNING", "EXITED", "TERMINATED", "TIMEOUT", "FAILED"]).notNull(),
+  startedAt: timestamp("startedAt").defaultNow().notNull(),
+  endedAt: timestamp("endedAt"),
+});
+
+export type Project = typeof projects.$inferSelect;
+export type ProjectFile = typeof projectFiles.$inferSelect;
+export type ProjectVersion = typeof projectVersions.$inferSelect;
+export type ValidationHistory = typeof validationHistory.$inferSelect;
+export type SecurityHistory = typeof securityHistory.$inferSelect;
+export type TerminalSession = typeof terminalSessions.$inferSelect;
+
+export const projectRecovery = mysqlTable("project_recovery", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  userId: int("userId").notNull(),
+  snapshot: json("snapshot").notNull(),
+  reason: mysqlEnum("reason", ["browser-crash", "session-recovery", "autosave"]).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  recoveredAt: timestamp("recoveredAt"),
+});
+
+export type ProjectRecovery = typeof projectRecovery.$inferSelect;

@@ -104,9 +104,9 @@ describe("interactive terminal streams", () => {
     const socket = new WebSocket(`ws://127.0.0.1:${address.port}/api/terminal`);
     const messages: any[] = [];
     await new Promise<void>((resolve, reject) => {
-      socket.on("open", () => socket.send(JSON.stringify({ type: "start", language: "python", files: [{ path: "main.py", content: "import sys\nprint('stdout')\nprint('stderr', file=sys.stderr)\nwhile True: pass" }], timeoutMs: 3000 })));
       socket.on("message", raw => { const message = JSON.parse(raw.toString()); messages.push(message); if (message.type === "stdout" && message.data.includes("stdout")) socket.send(JSON.stringify({ type: "terminate" })); if (message.type === "terminated") resolve(); });
       socket.on("error", reject);
+      socket.on("open", () => socket.send(JSON.stringify({ type: "start", language: "python", files: [{ path: "main.py", content: "import sys\nprint('stdout')\nprint('stderr', file=sys.stderr)\nwhile True: pass" }], timeoutMs: 3000 })));
     });
     expect(messages.some(message => message.type === "stdout" && message.data.includes("stdout"))).toBe(true);
     expect(messages.some(message => message.type === "stderr" && message.data.includes("stderr"))).toBe(true);

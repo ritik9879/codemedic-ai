@@ -22,6 +22,27 @@
       "when": 1786908346374,
       "tag": "0002_eager_gamma_corps",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1786911341544,
+      "tag": "0003_stale_manta",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1786912049298,
+      "tag": "0004_open_eddie_brock",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1786912863936,
+      "tag": "0005_friendly_mystique",
+      "breakpoints": true
     }
   ]
 }
