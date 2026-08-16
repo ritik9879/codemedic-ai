@@ -250,3 +250,28 @@
 
 - [x] Assert reopened persisted file content and active path, not only project name
 - [x] Read the complete TODO after this assertion and save the final Phase 7 checkpoint
+
+## Phase 8 Dashboard and Operations
+
+- [x] Audit only dashboard, analytics, monitoring, logging, health, deployment, documentation, and test boundaries
+- [x] Write tests first for real analytics aggregation from persisted data
+- [x] Write tests first for health endpoints, monitoring metrics, structured logs, retries, graceful errors, and dashboard rendering
+- [x] Implement authenticated repair, validation, security, and project analytics without fake or simulated metrics
+- [x] Implement application/API/CPU/memory/process monitoring with bounded collection
+- [x] Implement structured compiler, terminal, LLM, validation, security, and error logging without fake logs
+- [x] Implement global exception handling, bounded retries, automatic recovery, and graceful failures
+- [x] Implement health endpoints for application, compiler, terminal, LLM, validation, and security
+- [x] Add deployment artifacts only within the Phase 8 boundary and verify their build contracts
+- [x] Complete installation, API, architecture, user, and developer documentation
+- [x] Run unit, integration, end-to-end, type, visual, and complete regression tests
+- [x] Verify no placeholders, mocks, simulated analytics, fake logs, or TODO comments in Phase 8 scope
+- [x] Save the Phase 8 checkpoint only after every acceptance criterion passes
+
+## Phase 8 Final Operations Corrections
+
+- [x] Add structured terminal lifecycle/session logs with real event emission
+- [x] Add focused tests proving terminal structured logs are emitted
+- [x] Implement broader automatic recovery for transient operational failures and test it
+- [x] Add and run a real end-to-end dashboard workflow test
+- [x] Re-run the complete suite, type check, build, and visual verification
+- [x] Read the complete TODO and save the final verified Phase 8 checkpoint

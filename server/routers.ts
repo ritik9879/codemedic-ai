@@ -11,6 +11,8 @@ import { runProgram, type RuntimeLanguage } from "./execution/runner";
 import { buildValidationEvidence } from "./validation/evidence";
 import { analyzeSecurityReport } from "./security/analyzer";
 import { compareProjectVersions, createProject, createProjectVersion, deleteProject, duplicateProject, getLatestProjectRecovery, getOwnedProject, getOwnedProjectBundle, getProjectHistory, listOwnedProjects, recoverLatestProject, renameProject, restoreProjectVersion, saveProject, saveProjectRecovery, searchOwnedProjects, type ProjectFileInput } from "./project";
+import { getDashboardAnalytics } from "./operations/analyticsService";
+import { createStructuredLog } from "./operations/monitoring";
 
 const language = z.enum(["python", "javascript", "typescript", "java", "cpp"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
@@ -31,6 +33,9 @@ async function requireDb() {
 
 export const appRouter = router({
   system: systemRouter,
+  operations: router({
+    analytics: protectedProcedure.query(({ ctx }) => getDashboardAnalytics(ctx.user.id)),
+  }),
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
@@ -79,6 +84,7 @@ export const appRouter = router({
       const session = await getOwnedSession(ctx.user.id, input.sessionId);
       if (!session) throw new Error("Session not found");
       const report = await analyzeSecurityReport(input.files.map(file => ({ path: file.path, content: file.content })));
+      console.log(JSON.stringify(createStructuredLog("INFO", "security.analysis.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, findings: report.findings.length, riskLevel: report.riskLevel })));
       if (input.projectId) { const db = await requireDb(); if (!await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); await db.insert(securityHistory).values({ projectId: input.projectId, userId: ctx.user.id, report }); }
       return report;
     }),
@@ -86,6 +92,7 @@ export const appRouter = router({
       const session = await getOwnedSession(ctx.user.id, input.sessionId);
       if (!session) throw new Error("Session not found");
       const evidence = await buildValidationEvidence(session.language as RuntimeLanguage, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
+      console.log(JSON.stringify(createStructuredLog("INFO", "validation.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, decision: evidence.decision })));
       if (input.projectId) { const db = await requireDb(); if (!await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); await db.insert(validationHistory).values({ projectId: input.projectId, userId: ctx.user.id, evidence }); }
       return evidence;
     }),
@@ -95,6 +102,7 @@ export const appRouter = router({
       if (!bundle) throw new Error("Session not found");
       if (input.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found");
       const result = await runProgram(bundle.session.language as RuntimeLanguage, bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
+      console.log(JSON.stringify(createStructuredLog("INFO", "compiler.execution.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, exitCode: result.exitCode, timedOut: result.timedOut })));
       await db.insert(executionRuns).values({ sessionId: input.sessionId, projectId: input.projectId ?? null, phase: "ORIGINAL", stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode, timedOut: result.timedOut ? 1 : 0, durationMs: result.durationMs });
       return result;
     }),
@@ -108,6 +116,7 @@ export const appRouter = router({
       await db.update(repairSessions).set({ status: "RUNNING" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));
       try {
         const result = await repairCode({ language: bundle.session.language as RuntimeLanguage, files: bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), error: input.error, model: input.model as RepairModel });
+        console.log(JSON.stringify(createStructuredLog("INFO", "llm.repair.completed", { sessionId: input.sessionId, model: result.model, files: result.repairedFiles.length })));
         await db.insert(llmRepairHistory).values({ userId: ctx.user.id, sessionId: input.sessionId, model: result.model, originalFiles: bundle.files.map(file => ({ path: file.path, content: file.content })), repairedFiles: result.repairedFiles, explanation: result.explanation, diff: result.diff });
         await db.update(repairSessions).set({ status: "COMPLETE" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));
         return { ...result, originalFiles: bundle.files.map(file => ({ path: file.path, content: file.content })) };
