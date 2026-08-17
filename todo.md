@@ -296,3 +296,10 @@
 - [x] Write failing terminal-only tests for session readiness, queued stdin, newline delivery, stdout/stderr streaming, timeout, termination, cleanup, and UI wiring
 - [x] Delete the current terminal implementation and rebuild the terminal protocol, session manager, process adapter, frontend controller, and terminal observability from scratch
 - [x] Verify terminal-only acceptance, non-terminal regression guards, type check, production build, visual behavior, and save a checkpoint
+
+## FastAPI Asyncio PTY Terminal Backend
+
+- [x] Define the PTY service boundary, integration strategy, security limits, and terminal-only file scope
+- [x] Write failing PTY tests for WebSocket authentication, stdin/stdout/stderr streaming, process lifecycle, timeout, termination, cleanup, and no communicate usage
+- [x] Implement the FastAPI asyncio PTY service and terminal-only integration without changing compiler behavior
+- [x] Run PTY-focused tests, full regression, type/build checks, deployment validation, visual verification, and save a checkpoint

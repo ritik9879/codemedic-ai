@@ -1,0 +1,238 @@
+from __future__ import annotations
+
+import asyncio
+import os
+import pty
+import signal
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+
+app = FastAPI(title="CodeMedic PTY Terminal", docs_url=None, redoc_url=None)
+
+MAX_TIMEOUT_MS = 120_000
+MIN_TIMEOUT_MS = 100
+MAX_INPUT_BYTES = 64_000
+
+
+def _normalize_input(data: str) -> str:
+    return data.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _bounded_timeout(value: Any) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return 10_000
+    return max(MIN_TIMEOUT_MS, min(MAX_TIMEOUT_MS, parsed))
+
+
+@dataclass
+class PtySession:
+    pid: int
+    master_fd: int
+    stderr_fd: int
+    loop: asyncio.AbstractEventLoop
+    started_at: float
+    return_code: int | None = None
+    terminated: bool = False
+    timed_out: bool = False
+
+    @classmethod
+    def start(cls, command: str, args: list[str], loop: asyncio.AbstractEventLoop) -> "PtySession":
+        stderr_read, stderr_write = os.pipe()
+        pid, master_fd = pty.fork()
+        if pid == 0:
+            try:
+                os.close(stderr_read)
+                os.dup2(stderr_write, 2)
+                os.close(stderr_write)
+                os.execvp(command, [command, *args])
+            finally:
+                os._exit(127)
+        os.close(stderr_write)
+        os.set_blocking(master_fd, False)
+        os.set_blocking(stderr_read, False)
+        return cls(pid=pid, master_fd=master_fd, stderr_fd=stderr_read, loop=loop, started_at=time.monotonic())
+
+    def write(self, data: str) -> None:
+        normalized = _normalize_input(data)
+        if not normalized:
+            return
+        if len(normalized.encode("utf-8")) > MAX_INPUT_BYTES:
+            raise ValueError("Terminal input is too large")
+        os.write(self.master_fd, normalized.encode("utf-8"))
+
+    def terminate(self) -> None:
+        if self.return_code is not None:
+            return
+        self.terminated = True
+        try:
+            os.killpg(self.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
+        except PermissionError:
+            try:
+                os.kill(self.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                return
+
+    def kill(self) -> None:
+        if self.return_code is not None:
+            return
+        try:
+            os.killpg(self.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            return
+        except PermissionError:
+            try:
+                os.kill(self.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                return
+
+    async def wait(self) -> int | None:
+        while self.return_code is None:
+            waited_pid, status = await self.loop.run_in_executor(None, os.waitpid, self.pid, os.WNOHANG)
+            if waited_pid == self.pid:
+                if os.WIFEXITED(status):
+                    self.return_code = os.WEXITSTATUS(status)
+                elif os.WIFSIGNALED(status):
+                    self.return_code = -os.WTERMSIG(status)
+                break
+            await asyncio.sleep(0.02)
+        return self.return_code
+
+    def close(self) -> None:
+        for fd in (self.master_fd, self.stderr_fd):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
+async def _send(websocket: WebSocket, payload: dict[str, Any]) -> None:
+    try:
+        await websocket.send_json(payload)
+    except Exception:
+        return
+
+
+async def _stream_fd(websocket: WebSocket, session: PtySession, fd: int, stream: str) -> None:
+    while True:
+        try:
+            data = await session.loop.run_in_executor(None, os.read, fd, 4096)
+        except (BlockingIOError, OSError):
+            if session.return_code is not None:
+                return
+            await asyncio.sleep(0.01)
+            continue
+        if not data:
+            return
+        await _send(websocket, {"type": stream, "data": data.decode("utf-8", errors="replace")})
+        if session.return_code is not None:
+            await asyncio.sleep(0)
+
+
+@app.websocket("/ws")
+async def terminal_socket(websocket: WebSocket) -> None:
+    await websocket.accept()
+    await _send(websocket, {"type": "connected"})
+    session: PtySession | None = None
+    stream_tasks: list[asyncio.Task[None]] = []
+    timeout_task: asyncio.Task[None] | None = None
+    exit_task: asyncio.Task[None] | None = None
+    finalized = False
+
+    async def finalize(local_session: PtySession, code: int | None) -> None:
+        nonlocal session, finalized
+        if finalized:
+            return
+        finalized = True
+        local_session.return_code = code
+        if timeout_task is not None:
+            timeout_task.cancel()
+        await asyncio.sleep(0.05)
+        await asyncio.gather(*stream_tasks, return_exceptions=True)
+        await _send(websocket, {"type": "exit", "code": code, "timed_out": local_session.timed_out})
+        local_session.close()
+        if session is local_session:
+            session = None
+
+    async def observe_exit(local_session: PtySession) -> None:
+        code = await local_session.wait()
+        await finalize(local_session, code)
+
+    async def timeout_watch(local_session: PtySession, timeout_ms: int) -> None:
+        await asyncio.sleep(timeout_ms / 1000)
+        if local_session.return_code is None:
+            local_session.timed_out = True
+            await _send(websocket, {"type": "timeout"})
+            local_session.terminate()
+            await asyncio.sleep(0.25)
+            if local_session.return_code is None:
+                local_session.kill()
+
+    async def stop_active() -> None:
+        if session is None:
+            return
+        session.terminate()
+        await asyncio.sleep(0.25)
+        if session.return_code is None:
+            session.kill()
+
+    try:
+        while True:
+            message = await websocket.receive_json()
+            message_type = message.get("type")
+            if message_type == "start":
+                if session is not None:
+                    await _send(websocket, {"type": "error", "message": "Terminal session already started"})
+                    continue
+                command = message.get("command")
+                args = message.get("args", [])
+                if not isinstance(command, str) or not command or not isinstance(args, list) or not all(isinstance(item, str) for item in args):
+                    await _send(websocket, {"type": "error", "message": "Invalid terminal command"})
+                    continue
+                timeout_ms = _bounded_timeout(message.get("timeout_ms"))
+                await _send(websocket, {"type": "starting", "timeout_ms": timeout_ms})
+                finalized = False
+                session = PtySession.start(command, args, asyncio.get_running_loop())
+                local_session = session
+                await _send(websocket, {"type": "started"})
+                await _send(websocket, {"type": "ready"})
+                stream_tasks = [
+                    asyncio.create_task(_stream_fd(websocket, local_session, local_session.master_fd, "stdout")),
+                    asyncio.create_task(_stream_fd(websocket, local_session, local_session.stderr_fd, "stderr")),
+                ]
+                exit_task = asyncio.create_task(observe_exit(local_session))
+                timeout_task = asyncio.create_task(timeout_watch(local_session, timeout_ms))
+            elif message_type == "input":
+                if session is None:
+                    await _send(websocket, {"type": "error", "message": "Terminal is not running"})
+                    continue
+                try:
+                    session.write(str(message.get("data", "")))
+                    await _send(websocket, {"type": "stdin_delivered"})
+                except (OSError, ValueError) as error:
+                    await _send(websocket, {"type": "error", "message": str(error)})
+            elif message_type == "terminate":
+                if session is not None:
+                    session.terminate()
+                    await _send(websocket, {"type": "terminated"})
+            else:
+                await _send(websocket, {"type": "error", "message": "Invalid terminal message"})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if timeout_task is not None:
+            timeout_task.cancel()
+        if exit_task is not None and not exit_task.done():
+            exit_task.cancel()
+        for task in stream_tasks:
+            task.cancel()
+        if session is not None:
+            await stop_active()
+            session.close()
+            session = None
