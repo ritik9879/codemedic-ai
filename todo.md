@@ -409,3 +409,13 @@
 - [x] Verify repaired-code repeatability and confirm the LLM path does not validate
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified final validation-report checkpoint
+
+## Static Python AST Security Analysis
+
+- [x] Audit the current security analyzer, findings display, and IDE/compiler/terminal/LLM/validation no-touch boundaries
+- [x] Add failing tests for eval, exec, compile, globals, locals, __import__, getattr, and setattr detection
+- [x] Add failing tests for vulnerability name, line number, severity, and description fields
+- [x] Implement isolated deterministic Python AST security rules and report data
+- [x] Display the static security findings without changing validation or repair behavior
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified static-security checkpoint

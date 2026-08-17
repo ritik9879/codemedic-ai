@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSecurityReport, securityRiskLevel } from "./analyzer";
+import { analyzeSecurityReport, analyzeStaticPythonSecurity, securityRiskLevel } from "./analyzer";
 
 describe("Phase 6 Security Engine", () => {
   it("detects AST, subprocess, filesystem, network, resource, dependency, and sandbox risks independently", async () => {
@@ -16,6 +16,24 @@ describe("Phase 6 Security Engine", () => {
     expect(report.score).toBeGreaterThanOrEqual(0);
     expect(report.score).toBeLessThanOrEqual(100);
     expect(report.riskLevel).toBe("CRITICAL");
+  });
+
+  it("detects every requested dynamic Python primitive with exact static finding fields", async () => {
+    const source = [
+      "eval(\"x\")",
+      "exec(\"x\")",
+      "compile(\"x\", \"<string>\", \"exec\")",
+      "globals()",
+      "locals()",
+      "__import__(\"os\")",
+      "getattr(object(), \"value\")",
+      "setattr(object(), \"value\", 1)",
+    ].join("\n");
+    const findings = await analyzeStaticPythonSecurity({ path: "main.py", content: source });
+    expect(findings.map(finding => finding.rule)).toEqual(["PY-EVAL", "PY-EXEC", "PY-COMPILE", "PY-GLOBALS", "PY-LOCALS", "PY-IMPORT", "PY-GETATTR", "PY-SETATTR"]);
+    expect(findings).toHaveLength(8);
+    expect(findings.every(finding => finding.file === "main.py" && finding.line > 0 && finding.severity && finding.message)).toBe(true);
+    expect(findings.map(finding => finding.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
   it("detects shell flags, HTTP clients, memory and CPU abuse, and unused dependencies", async () => {

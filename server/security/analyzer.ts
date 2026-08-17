@@ -102,6 +102,21 @@ function addCallFindings(file: { path: string; content: string }, calls: Array<{
   }
 }
 
+const staticPythonRules = new Set(["PY-EVAL", "PY-EXEC", "PY-COMPILE", "PY-GLOBALS", "PY-LOCALS", "PY-IMPORT", "PY-GETATTR", "PY-SETATTR"]);
+
+export async function analyzeStaticPythonSecurity(file: { path: string; content: string }): Promise<SecurityFinding[]> {
+  try {
+    const parsed = await execFileAsync("python3", ["-c", astScript, file.content], { timeout: 5000, maxBuffer: 500_000 });
+    const data = JSON.parse(parsed.stdout) as { calls: Array<{ name: string; line: number }> };
+    const findings: SecurityFinding[] = [];
+    addCallFindings(file, data.calls, findings);
+    return findings.filter(item => staticPythonRules.has(item.rule));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "AST parsing failed.";
+    return [finding("AST-PARSE-FAIL", "CRITICAL", "AST", file.path, 1, file.content, `The source could not be parsed by the Python AST parser: ${message.slice(0, 200)}`, "Fix syntax before static security analysis can be considered complete.")];
+  }
+}
+
 export function securityRiskLevel(score: number): SecurityReport["riskLevel"] {
   if (score <= 40) return "CRITICAL";
   if (score <= 60) return "HIGH";
