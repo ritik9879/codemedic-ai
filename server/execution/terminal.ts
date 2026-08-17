@@ -109,6 +109,7 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
     let ready = false;
     let closed = false;
     let pendingInput: string[] = [];
+    let pendingTerminate = false;
     let chain = Promise.resolve();
 
     const cleanup = async () => {
@@ -117,6 +118,7 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
       if (plan) await plan.cleanup();
       plan = null;
       pendingInput = [];
+      pendingTerminate = false;
     };
 
     const sendBackend = (payload: unknown) => {
@@ -126,6 +128,10 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
     const flushInput = () => {
       if (!ready) return;
       for (const data of pendingInput.splice(0)) sendBackend({ type: "input", data });
+      if (pendingTerminate) {
+        pendingTerminate = false;
+        sendBackend({ type: "terminate" });
+      }
     };
 
     const handleStart = async (message: StartMessage) => {
@@ -169,16 +175,24 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
         else sendBackend({ type: "input", data });
         return;
       }
-      if (message.type === "terminate") { sendBackend({ type: "terminate" }); return; }
+      if (message.type === "terminate") {
+        if (!backend || !ready) pendingTerminate = true;
+        else sendBackend({ type: "terminate" });
+        return;
+      }
     };
 
     emit(socket, { type: "connected", connectionId });
     console.log(JSON.stringify(createTerminalLog("terminal.connected", { connectionId })));
     socket.on("message", raw => {
-      chain = chain.then(async () => {
-        try { await handleMessage(JSON.parse(raw.toString()) as TerminalMessage); }
+      const message = JSON.parse(raw.toString()) as TerminalMessage;
+      const interruptible = message.type === "terminate" || message.type === "input" || message.type === "resize";
+      const run = async () => {
+        try { await handleMessage(message); }
         catch (error) { emit(socket, { type: "error", message: error instanceof Error ? error.message : "Terminal failure" }); }
-      });
+      };
+      if (interruptible) { void run(); return; }
+      chain = chain.then(run);
     });
     socket.on("close", () => { closed = true; void cleanup(); console.log(JSON.stringify(createTerminalLog("terminal.closed", { connectionId }))); });
   });

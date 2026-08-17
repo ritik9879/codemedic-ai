@@ -6,7 +6,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, listOwnedLlmRepairHistory, listOwnedSessions, llmRepairHistory, repairFiles, repairResults, repairSessions, executionRuns } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
-import { repairCode, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
+import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
 import { buildValidationEvidence } from "./validation/evidence";
 import { analyzeSecurityReport } from "./security/analyzer";
@@ -115,7 +115,7 @@ export const appRouter = router({
       if (!bundle) throw new Error("Session not found");
       await db.update(repairSessions).set({ status: "RUNNING" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));
       try {
-        const result = await repairCode({ language: bundle.session.language as RuntimeLanguage, files: bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), error: input.error, model: input.model as RepairModel });
+        const result = await repairCodeWithFallback({ language: bundle.session.language as RuntimeLanguage, files: bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), error: input.error, model: input.model as RepairModel });
         console.log(JSON.stringify(createStructuredLog("INFO", "llm.repair.completed", { sessionId: input.sessionId, model: result.model, files: result.repairedFiles.length })));
         await db.insert(llmRepairHistory).values({ userId: ctx.user.id, sessionId: input.sessionId, model: result.model, originalFiles: bundle.files.map(file => ({ path: file.path, content: file.content })), repairedFiles: result.repairedFiles, explanation: result.explanation, diff: result.diff });
         await db.update(repairSessions).set({ status: "COMPLETE" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));

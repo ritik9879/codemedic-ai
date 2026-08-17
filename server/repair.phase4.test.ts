@@ -9,11 +9,12 @@ const responseFor = (repaired: string, explanation: string) => ({
 });
 
 describe("Phase 4 repair-only engine", () => {
-  it("exposes only the requested verified Groq repair models", () => {
+  it("exposes the requested multi-provider repair models", () => {
     expect(SUPPORTED_REPAIR_MODELS).toEqual([
       "openai/gpt-oss-20b",
       "llama-3.3-70b-versatile",
       "llama-3.1-8b-instant",
+      "deepseek-chat",
       "qwen/qwen3.6-27b",
     ]);
   });
@@ -59,8 +60,8 @@ describe("Phase 4 repair-only engine", () => {
   });
 });
 
-describe("Phase 4 live Groq repair examples", () => {
-  it("repairs the real division-by-zero example through Groq", async () => {
+describe("Configured provider repair examples", () => {
+  it("repairs the real division-by-zero example through the configured provider", async () => {
     const result = await repairCode({ language: "python", model: "openai/gpt-oss-20b", error: "ZeroDivisionError: division by zero", files: [{ path: "main.py", content: brokenPython }] });
     expect(result.repairedFiles[0]?.content).toBeTruthy();
     expect(result.explanation.length).toBeGreaterThan(20);
@@ -69,7 +70,7 @@ describe("Phase 4 live Groq repair examples", () => {
     expect(result).not.toHaveProperty("verdict");
   }, 30000);
 
-  it("repairs the real syntax-error example through Groq", async () => {
+  it("repairs the real syntax-error example through the configured provider", async () => {
     const result = await repairCode({ language: "python", model: "llama-3.1-8b-instant", error: "SyntaxError: expected ':'", files: [{ path: "main.py", content: brokenSyntax }] });
     expect(result.repairedFiles[0]?.content).toMatch(/def add\(a\s*,\s*b\):/);
     expect(result.explanation.length).toBeGreaterThan(20);

@@ -336,3 +336,10 @@
 - [x] Add failing repair-interface tests for action, model selection, original/repaired code, explanation, history, and side-by-side comparison
 - [x] Implement only the Repair Center interface and repair workflow; do not implement validation or security
 - [x] Run repair-focused and full regression tests, type/build checks, visual verification, and save a checkpoint
+
+## Multi-Model LLM Integration
+
+- [x] Audit existing LLM integration, model catalog, repair procedure, credentials, and selector boundaries
+- [x] Add failing tests for OpenAI, Llama, DeepSeek, and Qwen model selection, retries, timeouts, errors, and fallback
+- [x] Implement dynamic model switching, bounded retry, request timeout, error handling, and model fallback without changing validation or security
+- [x] Run focused and full regression tests, type/build checks, generate the LLM test report, and save a checkpoint

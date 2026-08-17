@@ -5,6 +5,7 @@ export const SUPPORTED_REPAIR_MODELS = [
   "openai/gpt-oss-20b",
   "llama-3.3-70b-versatile",
   "llama-3.1-8b-instant",
+  "deepseek-chat",
   "qwen/qwen3.6-27b",
 ] as const;
 
@@ -15,6 +16,13 @@ export type RepairInvokeRequest = {
   responseFormat: unknown;
 };
 export type RepairInvoke = (request: RepairInvokeRequest) => Promise<unknown>;
+export type RepairResilienceOptions = {
+  invoke?: RepairInvoke;
+  fallbackModels?: readonly RepairModel[];
+  maxAttemptsPerModel?: number;
+  timeoutMs?: number;
+  retryDelayMs?: number;
+};
 export type RepairInput = {
   language: RuntimeLanguage;
   files: SourceFile[];
@@ -49,8 +57,9 @@ const repairSchema = {
 function readModelJson(response: unknown) {
   const content = (response as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0]?.message?.content;
   const text = typeof content === "string" ? content : Array.isArray(content) ? content.find(part => typeof part === "object" && part !== null && "text" in part)?.text : undefined;
-  if (typeof text !== "string" || !text.trim()) throw new Error("Groq repair model returned no structured content");
-  return JSON.parse(text) as { repairedFiles?: SourceFile[]; explanation?: string };
+  if (typeof text !== "string" || !text.trim()) throw new Error("Repair model returned no structured content");
+  const normalized = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  return JSON.parse(normalized) as { repairedFiles?: SourceFile[]; explanation?: string };
 }
 
 function assertSupportedModel(model: string): asserts model is RepairModel {
@@ -71,21 +80,52 @@ export function createRepairDiff(originalFiles: SourceFile[], repairedFiles: Sou
   return originalFiles.map(original => createTwoFilesPatch(`original/${original.path}`, `repaired/${original.path}`, original.content, repairedByPath.get(original.path) ?? original.content)).join("\n");
 }
 
-export async function invokeGroqRepair(request: RepairInvokeRequest): Promise<unknown> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) throw new Error("GROQ_API_KEY is not configured");
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: request.model, messages: request.messages, temperature: 0, response_format: { type: "json_object" } }),
+export async function invokeRepairModel(request: RepairInvokeRequest): Promise<unknown> {
+  return invokeLLM({
+    model: request.model,
+    messages: request.messages,
+    response_format: request.responseFormat as Parameters<typeof invokeLLM>[0]["response_format"],
+    max_tokens: 4_000,
   });
-  if (!response.ok) { const detail = await response.text(); throw new Error(`Groq repair request failed with HTTP ${response.status}: ${detail.slice(0, 500)}`); }
-  return response.json();
 }
 
-export async function repairCode(input: RepairInput & { invoke?: RepairInvoke }): Promise<RepairOutput> {
+const DEFAULT_FALLBACK_MODELS: readonly RepairModel[] = [
+  "openai/gpt-oss-20b",
+  "llama-3.3-70b-versatile",
+  "llama-3.1-8b-instant",
+  "deepseek-chat",
+  "qwen/qwen3.6-27b",
+];
+
+const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, model: string) => new Promise<T>((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`Repair model ${model} timed out after ${timeoutMs}ms`)), timeoutMs);
+  promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+});
+
+const wait = (ms: number) => ms > 0 ? new Promise<void>(resolve => setTimeout(resolve, ms)) : Promise.resolve();
+
+export async function repairCodeWithFallback(input: RepairInput, options: RepairResilienceOptions = {}): Promise<RepairOutput> {
   assertSupportedModel(input.model);
-  const invoke = input.invoke ?? invokeGroqRepair;
+  const fallbackModels = options.fallbackModels ?? DEFAULT_FALLBACK_MODELS;
+  const models = [input.model, ...fallbackModels.filter(model => model !== input.model)];
+  const failures: string[] = [];
+  for (const model of models) {
+    for (let attempt = 1; attempt <= Math.max(1, options.maxAttemptsPerModel ?? 2); attempt += 1) {
+      try {
+        const result = await repairCode({ ...input, model, invoke: options.invoke ?? invokeRepairModel, timeoutMs: options.timeoutMs, retryDelayMs: options.retryDelayMs, maxAttempts: 1 });
+        return result;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        failures.push(`${model} attempt ${attempt}: ${message}`);
+        if (attempt < Math.max(1, options.maxAttemptsPerModel ?? 2)) await wait(options.retryDelayMs ?? Math.min(250 * 2 ** (attempt - 1), 2_000));
+      }
+    }
+  }
+  throw new Error(`All repair models failed: ${failures.join(" | ")}`);
+}
+
+export async function repairCode(input: RepairInput & { invoke?: RepairInvoke; timeoutMs?: number; retryDelayMs?: number; maxAttempts?: number }): Promise<RepairOutput> {
+  assertSupportedModel(input.model);
   const request: RepairInvokeRequest = {
     model: input.model,
     messages: [
@@ -94,7 +134,21 @@ export async function repairCode(input: RepairInput & { invoke?: RepairInvoke })
     ],
     responseFormat: repairSchema,
   };
-  const candidate = readModelJson(await invoke(request));
+  const selectedInvoke = input.invoke ?? invokeRepairModel;
+  const attempts = Math.max(1, input.maxAttempts ?? 1);
+  let response: unknown;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      response = await withTimeout(selectedInvoke(request), input.timeoutMs ?? 20_000, input.model);
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts) await wait(input.retryDelayMs ?? Math.min(250 * 2 ** (attempt - 1), 2_000));
+    }
+  }
+  if (response === undefined) throw (lastError instanceof Error ? lastError : new Error("Repair model request failed"));
+  const candidate = readModelJson(response);
   assertCandidate(input, candidate);
   return { model: input.model, repairedFiles: candidate.repairedFiles, explanation: candidate.explanation, diff: createRepairDiff(input.files, candidate.repairedFiles) };
 }
