@@ -5,6 +5,10 @@ export function normalizeTerminalInput(data: string) {
 type InputMessage = { type: "input"; data: string };
 type SendMessage = (message: InputMessage) => void;
 
+export function isCurrentTerminalSocket(current: WebSocket | null, candidate: WebSocket): boolean {
+  return current === candidate;
+}
+
 export function createTerminalInputQueue(send: SendMessage) {
   const pending: string[] = [];
   let ready = false;

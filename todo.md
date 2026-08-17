@@ -606,3 +606,11 @@
 - [x] Fix PTY startup without weakening sandbox, timeout, process, or network protections
 - [x] Verify interactive stdin/stdout/stderr, termination, restart, full regression, TypeScript, build, and visual behavior
 - [x] Save the verified PTY startup fix checkpoint
+
+## Interactive Stdin Timeout Regression
+
+- [x] Audit frontend prompt-input handlers, WebSocket messages, PTY stdin delivery, and timeout behavior
+- [x] Add a regression test for Python input prompt delivery and C/C++ interactive input
+- [x] Fix stdin delivery and terminal input state without weakening timeout or sandbox controls
+- [x] Verify Python input(), C scanf(), C++ cin, stderr, termination, restart, full regression, TypeScript, and build
+- [x] Save the verified interactive stdin fix checkpoint

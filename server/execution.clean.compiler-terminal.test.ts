@@ -152,3 +152,30 @@ describe("Phase 3 responsiveness", () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }, 10000);
 });
+
+
+describe("late interactive stdin delivery", () => {
+  it("delivers input entered after the ready event", async () => {
+    const { registerCompilerTerminal } = await import("./execution/terminal");
+    const server = createServer();
+    registerCompilerTerminal(server, async () => true);
+    await new Promise<void>(resolve => server.listen(0, resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Unable to bind test server");
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}/api/terminal`);
+    const messages: Array<{ type?: string; data?: string; code?: number }> = [];
+    await new Promise<void>((resolve, reject) => {
+      socket.on("open", () => socket.send(JSON.stringify({ type: "start", language: "python", files: [{ path: "main.py", content: "name = input('Enter your name: ')\nprint('Hello', name)" }], timeoutMs: 3000 })));
+      socket.on("message", raw => {
+        const message = JSON.parse(raw.toString()) as { type?: string; data?: string; code?: number };
+        messages.push(message);
+        if (message.type === "ready") setTimeout(() => socket.send(JSON.stringify({ type: "input", data: "ritik\n" })), 10);
+        if (message.type === "exit") resolve();
+      });
+      socket.on("error", reject);
+    });
+    expect(messages.some(message => message.type === "stdout" && message.data?.includes("Hello ritik"))).toBe(true);
+    socket.close();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }, 10000);
+});
