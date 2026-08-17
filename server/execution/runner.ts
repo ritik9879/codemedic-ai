@@ -38,14 +38,14 @@ async function execute(command: string, args: string[], cwd: string, stdin: stri
 }
 
 export async function runProgram(language: RuntimeLanguage, files: SourceFile[], stdin = "", timeoutMs = 4_000): Promise<ExecutionResult> {
-  if (!["python", "c", "cpp", "javascript", "typescript"].includes(language)) return { stdout: "", stderr: `Runtime ${language} is not part of the capability matrix`, exitCode: null, timedOut: false, durationMs: 0, unsupported: true };
+  if (!["python", "c", "cpp", "javascript", "typescript", "java"].includes(language)) return { stdout: "", stderr: `Runtime ${language} is not part of the capability matrix`, exitCode: null, timedOut: false, durationMs: 0, unsupported: true };
   const compiled = await compileProject(language as CompilerLanguage, files);
   if (!compiled.ok) return { stdout: compiled.failure.stdout, stderr: `${compiled.failure.message}\n${compiled.failure.stderr}`.trim(), exitCode: compiled.failure.exitCode, timedOut: compiled.failure.timedOut, durationMs: 0 };
   try { return await execute(compiled.plan.command, compiled.plan.args, compiled.plan.workspace, stdin, Math.min(timeoutMs, RESOURCE_LIMITS.workflowTimeoutMs)); } finally { await compiled.plan.cleanup(); }
 }
 
 export async function startInteractiveProgram(language: RuntimeLanguage, files: SourceFile[], timeoutMs = 10_000): Promise<InteractiveProcess> {
-  if (!["python", "c", "cpp", "javascript", "typescript"].includes(language)) throw new Error(`Runtime ${language} is not part of the capability matrix`);
+  if (!["python", "c", "cpp", "javascript", "typescript", "java"].includes(language)) throw new Error(`Runtime ${language} is not part of the capability matrix`);
   const compiled = await compileProject(language as CompilerLanguage, files);
   if (!compiled.ok) throw new Error(`${compiled.failure.message}\n${compiled.failure.stderr}`.trim());
   const child = spawn(compiled.plan.command, compiled.plan.args, { cwd: compiled.plan.workspace, env: { PATH: process.env.PATH ?? "", HOME: compiled.plan.workspace, CODEMEDIC_NETWORK: "disabled" }, stdio: ["pipe", "pipe", "pipe"], detached: true });

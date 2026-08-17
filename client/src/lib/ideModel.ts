@@ -1,4 +1,4 @@
-export type IdeLanguage = "python" | "c" | "cpp" | "javascript" | "typescript";
+export type IdeLanguage = "python" | "c" | "cpp" | "javascript" | "typescript" | "java";
 export type IdeFile = { path: string; content: string; language: IdeLanguage };
 export type WorkspaceSnapshot = { files: IdeFile[]; activePath: string };
 export const editorOptions = { folding: true, suggestOnTriggerCharacters: true, quickSuggestions: true, wordBasedSuggestions: "allDocuments", automaticLayout: true, minimap: { enabled: false } } as const;
@@ -10,6 +10,7 @@ export function languageForPath(path: string): IdeLanguage {
   if (["cc", "cpp", "cxx"].includes(extension ?? "")) return "cpp";
   if (["js", "mjs", "cjs"].includes(extension ?? "")) return "javascript";
   if (["ts", "tsx", "mts", "cts"].includes(extension ?? "")) return "typescript";
+  if (extension === "java") return "java";
   return "javascript";
 }
 

@@ -11,7 +11,8 @@ export const RESOURCE_LIMITS = {
   cpuMs: 30_000,
   memoryBytes: 512 * 1024 * 1024,
   nodeMemoryBytes: 1024 * 1024 * 1024,
-  processCount: 64,
+  javaMemoryBytes: 1536 * 1024 * 1024,
+  processCount: 128,
 } as const;
 
 export type RateSnapshot = { userRequests: number; globalRequests: number };

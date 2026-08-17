@@ -20,7 +20,7 @@ import type { LanguageId } from "../shared/languageCapabilities";
 
 const language = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
-const basicLanguage = z.enum(["python", "c", "cpp", "javascript", "typescript"]);
+const basicLanguage = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
 
 export function isSafeFilePath(path: string) { return /^[\w./-]+$/.test(path) && !path.includes(".."); }
 const fileInput = z.object({ path: z.string().min(1).max(240).refine(isSafeFilePath, "Invalid or unsafe file path"), content: z.string().max(100_000), language: z.string().optional() });

@@ -27,7 +27,7 @@ import type { SecurityFinding, SecurityReport } from "../../../server/security/a
 import type { validateBasic } from "../../../server/validation/basic";
 
 const starter: IdeFile = { path: "main.py", content: "name = input(\"What is your name? \")\nprint(f\"Hello, {name}!\")", language: "python" };
-const languages = ["python", "c", "cpp", "javascript", "typescript"] as const;
+const languages = ["python", "c", "cpp", "javascript", "typescript", "java"] as const;
 type FileItem = IdeFile;
 type BasicValidationResult = Awaited<ReturnType<typeof validateBasic>>;
 type WorkflowComparison = { before: WorkflowRunView; after: WorkflowRunView };

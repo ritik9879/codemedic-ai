@@ -19,6 +19,7 @@ const SANDBOX_CPU = String(Math.max(1, Math.ceil(RESOURCE_LIMITS.cpuMs / 1000)))
 const SANDBOX_FILE_SIZE = String(10 * 1024 * 1024);
 const SANDBOX_PROCESSES = String(RESOURCE_LIMITS.processCount);
 const NODE_SANDBOX_MEMORY = String(RESOURCE_LIMITS.nodeMemoryBytes);
+const JAVA_SANDBOX_MEMORY = String(RESOURCE_LIMITS.javaMemoryBytes);
 const NODE_BIN = process.execPath;
 const ESBUILD_SCRIPT = join(process.cwd(), "node_modules/esbuild/bin/esbuild");
 
@@ -49,7 +50,7 @@ function runCompiler(command: string, args: string[], cwd: string, memory = SAND
 }
 
 function sourceFilesFor(language: CompilerLanguage, files: CompilerFile[], workspace: string) {
-  const extensions = language === "python" ? /\.py$/ : language === "c" ? /\.c$/ : language === "cpp" ? /\.(cc|cpp|cxx)$/ : language === "javascript" ? /\.(js|mjs|cjs)$/ : /\.(ts|tsx)$/;
+  const extensions = language === "python" ? /\.py$/ : language === "c" ? /\.c$/ : language === "cpp" ? /\.(cc|cpp|cxx)$/ : language === "javascript" ? /\.(js|mjs|cjs)$/ : language === "typescript" ? /\.(ts|tsx)$/ : /\.java$/;
   return files.filter(file => extensions.test(file.path)).map(file => join(workspace, safePath(file.path)));
 }
 
@@ -75,6 +76,21 @@ export async function compileProject(language: CompilerLanguage, files: Compiler
       const entry = paths.find(path => /\.(js|mjs|cjs)$/.test(path));
       if (!entry) throw new Error("No JavaScript source file was provided");
       const launch = sandbox(NODE_BIN, ["--max-old-space-size=256", entry], NODE_SANDBOX_MEMORY);
+      return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } };
+    }
+    if (language === "java") {
+      const sourcePaths = sourceFilesFor(language, files, workspace);
+      if (!sourcePaths.length) throw new Error("No Java source file was provided");
+      const outputDir = join(workspace, ".codemedic-java-classes");
+      await mkdir(outputDir, { recursive: true });
+      const compile = await runCompiler("javac", ["-J-Xms8m", "-J-Xmx32m", "-J-Xss256k", "-J-XX:MaxMetaspaceSize=16m", "-J-XX:CompressedClassSpaceSize=8m", "-J-XX:ReservedCodeCacheSize=8m", "-J-XX:+UseSerialGC", "-J-XX:ActiveProcessorCount=1", "-J-XX:CICompilerCount=2", "-encoding", "UTF-8", "-d", outputDir, ...sourcePaths], workspace, JAVA_SANDBOX_MEMORY);
+      if (compile.exitCode !== 0 || compile.timedOut) {
+        await cleanup();
+        return { ok: false, failure: { phase: "compile", message: compile.timedOut ? "Java compilation timed out" : "Java compilation failed", ...compile } };
+      }
+      const entry = sourcePaths.find(path => /\.java$/.test(path)) ?? sourcePaths[0];
+      const className = entry.split("/").pop()?.replace(/\.java$/, "") ?? "Main";
+      const launch = sandbox("java", ["-Xms8m", "-Xmx96m", "-Xss256k", "-XX:MaxMetaspaceSize=32m", "-XX:CompressedClassSpaceSize=8m", "-XX:ReservedCodeCacheSize=16m", "-XX:+UseSerialGC", "-XX:ActiveProcessorCount=1", "-XX:CICompilerCount=2", "-cp", outputDir, className], JAVA_SANDBOX_MEMORY);
       return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } };
     }
     if (language === "typescript") {

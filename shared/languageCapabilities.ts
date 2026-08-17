@@ -10,7 +10,7 @@ export const CAPABILITY_CATEGORIES = [
 
 export type CapabilityCategory = (typeof CAPABILITY_CATEGORIES)[number];
 export type CapabilityStatus = "SUPPORTED" | "PARTIALLY_SUPPORTED" | "NOT_SUPPORTED";
-export type LanguageId = "python" | "c" | "cpp" | "javascript" | "typescript";
+export type LanguageId = "python" | "c" | "cpp" | "javascript" | "typescript" | "java";
 
 export type Capability = {
   status: CapabilityStatus;
@@ -91,6 +91,19 @@ export const LANGUAGE_CAPABILITIES: Record<LanguageId, LanguageCapability> = {
       coverage: partial("TypeScript execution is available; source-map-aware coverage instrumentation is not configured."),
       mutation: unavailable("No deterministic TypeScript mutation executor is configured."),
       security: supported("The TypeScript Compiler API parses TypeScript for dynamic-evaluation and executable-boundary security rules."),
+    },
+  },
+  java: {
+    label: "Java",
+    extension: ".java",
+    capabilities: {
+      compile: supported("javac compiles Java source files inside the execution sandbox."),
+      run: supported("java runs compiled classes with stdin, stdout, stderr, timeout, and process isolation."),
+      syntaxValidation: supported("javac compilation diagnostics validate Java source syntax."),
+      testGeneration: partial("Java execution evidence is available, but automatic Java test synthesis is not enabled."),
+      coverage: unavailable("No deterministic Java coverage agent is configured."),
+      mutation: unavailable("No deterministic Java mutation executor is configured."),
+      security: partial("Java source execution is supported; language-specific static security parsing is not configured."),
     },
   },
 };

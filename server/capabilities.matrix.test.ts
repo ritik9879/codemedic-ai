@@ -12,7 +12,7 @@ import { analyzeSecurityReport } from "../server/security/analyzer";
 import { buildValidationEvidence } from "../server/validation/evidence";
 
 describe("language capability matrix", () => {
-  const languages: LanguageId[] = ["python", "c", "cpp", "javascript", "typescript"];
+  const languages: LanguageId[] = ["python", "c", "cpp", "javascript", "typescript", "java"];
   const statuses: CapabilityStatus[] = ["SUPPORTED", "PARTIALLY_SUPPORTED", "NOT_SUPPORTED"];
 
   it("covers every requested language and capability category", () => {

@@ -1,6 +1,6 @@
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { transformSync } from "esbuild";
@@ -48,7 +48,31 @@ function checkScriptSyntax(language: Exclude<BasicLanguage, "python" | "c" | "cp
   }
 }
 
-async function checkClangSyntax(language: Exclude<BasicLanguage, "python" | "javascript" | "typescript">, files: SourceFile[]) {
+async function checkJavaSyntax(files: SourceFile[]) {
+  const sourceFiles = files.filter(item => item.path.endsWith(".java"));
+  if (!sourceFiles.length) return { status: "FAIL" as const, report: "No .java source file was supplied.", stderr: "" };
+  const workspace = await mkdtemp(join(tmpdir(), "codemedic-java-syntax-"));
+  try {
+    const outputDir = join(workspace, "classes");
+    await mkdir(outputDir, { recursive: true });
+    const paths: string[] = [];
+    for (const file of sourceFiles) {
+      const sourcePath = join(workspace, basename(file.path));
+      await writeFile(sourcePath, file.content, "utf8");
+      paths.push(sourcePath);
+    }
+    try {
+      await execFileAsync("javac", ["-proc:none", "-encoding", "UTF-8", "-d", outputDir, ...paths], { timeout: COMMAND_TIMEOUT_MS, maxBuffer: 200_000 });
+    } catch (error) {
+      return { status: "FAIL" as const, report: "javac rejected the Java source.", stderr: commandOutput(error).slice(0, 2_000) };
+    }
+    return { status: "PASS" as const, report: "javac accepted every Java source file.", stderr: "" };
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+async function checkClangSyntax(language: Exclude<BasicLanguage, "python" | "javascript" | "typescript" | "java">, files: SourceFile[]) {
   const compiler = language === "cpp" ? "clang++" : "clang";
   const extension = language === "cpp" ? ".cpp" : ".c";
   const sourceFiles = files.filter(item => item.path.endsWith(extension));
@@ -72,7 +96,7 @@ async function checkClangSyntax(language: Exclude<BasicLanguage, "python" | "jav
 
 export async function validateBasic(language: BasicLanguage, files: SourceFile[], stdin: string): Promise<BasicValidationResult> {
   const logs: string[] = [];
-  const syntax = language === "python" ? await checkPythonSyntax(files) : language === "javascript" || language === "typescript" ? checkScriptSyntax(language, files) : await checkClangSyntax(language, files);
+  const syntax = language === "python" ? await checkPythonSyntax(files) : language === "javascript" || language === "typescript" ? checkScriptSyntax(language, files) : language === "java" ? await checkJavaSyntax(files) : await checkClangSyntax(language, files);
   logs.push(`Syntax ${syntax.status}: ${syntax.report}`);
   if (syntax.status === "FAIL") {
     const stderr = `Syntax validation failed${syntax.stderr ? `\n${syntax.stderr}` : ""}`;

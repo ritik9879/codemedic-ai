@@ -576,3 +576,14 @@
 - [x] Surface resource-limit status and rejection reasons in the UI and workflow evidence
 - [x] Run focused resource tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified resource-protection checkpoint
+
+## Language Capability Matrix
+
+- [x] Audit current language capability contracts, runtime support, validation/security statuses, and matrix UI
+- [x] Define explicit capability states for Python, C, C++, JavaScript, TypeScript, and Java across all requested operations
+- [x] Add failing tests for Java compile/run and truthful capability-state reporting
+- [x] Implement Java compilation and runtime support with sandbox limits
+- [x] Propagate SUPPORTED, PARTIALLY_SUPPORTED, and NOT_SUPPORTED states through validation, test generation, coverage, mutation, and security analysis
+- [x] Integrate the complete matrix into the workspace UI with no unsupported-operation false failures
+- [x] Run focused language tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified language capability checkpoint
