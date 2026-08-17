@@ -20,13 +20,36 @@ describe("Phase 5 validation evidence", () => {
     expect(report.testExecution.passed).toBe(4);
     expect(report.testExecution.output).toBeTruthy();
     expect(report.coverage.report).toBeTruthy();
+    expect(report.coverage.status).toBe("PASS");
     expect(report.coverage.statement).toBeTypeOf("number");
+    expect(report.coverage.branch).toBeTypeOf("number");
+    expect(report.coverage.function).toBeTypeOf("number");
+    expect(report.coverage.report).toContain("coverage.py");
     expect(report.mutation.report).toBeTruthy();
     expect(report.differential.report).toBeTruthy();
     expect(report.reliabilityScore).toBeGreaterThanOrEqual(0);
     expect(report.reliabilityScore).toBeLessThanOrEqual(100);
     expect(report.decisionReasons.length).toBeGreaterThan(0);
     expect(report.securityFindings).toEqual([]);
+  });
+
+  it("reports coverage.py branches and functions for a real conditional function", async () => {
+    const report = await buildValidationEvidence("python", [{ path: "main.py", content: "def classify(value):\n    if value > 0:\n        return True\n    return False\n\nprint(classify(int(input())))" }], "1\n");
+    expect(report.coverage.status).toBe("PASS");
+    expect(report.coverage.statement).toBeGreaterThan(0);
+    expect(report.coverage.branch).toBeGreaterThanOrEqual(0);
+    expect(report.coverage.function).toBeGreaterThan(0);
+    expect(report.coverage.report).toContain("coverage.py");
+  });
+
+  it("executes deterministic arithmetic, comparison, equality, and boolean mutations", async () => {
+    const report = await buildValidationEvidence("python", [{ path: "main.py", content: "print(1 + 2 > 1 == True)" }], "");
+    expect(report.mutation.total).toBe(4);
+    expect(report.mutation.score).toBeTypeOf("number");
+    expect(report.mutation.mutants.join("\\n")).toEqual(expect.stringContaining("+ to -"));
+    expect(report.mutation.mutants.join("\\n")).toEqual(expect.stringContaining("> to <"));
+    expect(report.mutation.mutants.join("\\n")).toEqual(expect.stringContaining("== to !="));
+    expect(report.mutation.mutants.join("\\n")).toEqual(expect.stringContaining("True to False"));
   });
 
   it("includes actual security findings in evidence and decision reasons", async () => {

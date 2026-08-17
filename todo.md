@@ -389,3 +389,13 @@
 - [x] Display generated tests and complete test output in the validation interface
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified automatic test-generation checkpoint
+
+## Advanced Coverage and Mutation Validation
+
+- [x] Audit current coverage, mutation, evidence, and runtime dependency boundaries
+- [x] Add failing tests for real coverage.py statement, branch, and function percentages
+- [x] Add failing tests for deterministic arithmetic, comparison, equality, and boolean mutations
+- [x] Implement coverage.py reporting and mutation score calculation with real execution results
+- [x] Display coverage percentage and mutation score in validation evidence
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified advanced validation checkpoint

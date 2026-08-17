@@ -161,7 +161,7 @@ function runProcess(command: string, args: string[], cwd: string, input: string)
 }
 
 async function collectCoverage(language: RuntimeLanguage, files: SourceFile[], stdin: string): Promise<CoverageEvidence> {
-  if (language !== "python") return { status: "NOT_CONFIGURED", statement: null, branch: null, function: null, report: "Trace-based coverage is implemented for Python only; no percentage is claimed for this language." };
+  if (language !== "python") return { status: "NOT_CONFIGURED", statement: null, branch: null, function: null, report: "coverage.py reporting is configured for Python only; no percentage is claimed for this language." };
   const workspace = await mkdtemp(join(tmpdir(), "codemedic-coverage-"));
   try {
     for (const file of files) {
@@ -170,18 +170,20 @@ async function collectCoverage(language: RuntimeLanguage, files: SourceFile[], s
       await writeFile(target, file.content, "utf8");
     }
     const entry = files.find(file => file.path.endsWith(".py"))?.path ?? "main.py";
-    const result = await runProcess("python3", ["-m", "trace", "--count", "-C", ".", entry], workspace, stdin);
-    const coverFile = (await readdir(workspace, { recursive: true })).find(item => String(item).endsWith(".cover"));
-    if (result.code !== 0 || !coverFile) return { status: "FAIL", statement: null, branch: null, function: null, report: `Coverage trace failed: ${(result.stderr || result.stdout || "no trace output").slice(0, 300)}` };
-    const cover = await readFile(join(workspace, String(coverFile)), "utf8");
-    const source = files.find(file => file.path === entry)?.content ?? "";
-    const statementLines = source.split(/\r?\n/).filter(line => line.trim() && !line.trim().startsWith("#"));
-    const branchLines = statementLines.filter(line => /\b(if|for|while|except)\b/.test(line));
-    const functionCount = (source.match(/^\s*def\s+\w+/gm) ?? []).length;
-    const covered = cover.split(/\r?\n/).filter(line => /^\s*\d+\s*:/.test(line)).length;
-    const coveredBranches = cover.split(/\r?\n/).filter(line => /^\s*\d+\s*:/.test(line) && /\b(if|for|while|except)\b/.test(line)).length;
-    const statement = statementLines.length ? Math.round((covered / statementLines.length) * 100) : 100;
-    return { status: "NOT_CONFIGURED", statement, branch: null, function: null, report: `Trace coverage: statements ${statement}%. Branch and function coverage require coverage.py instrumentation and are not claimed.` };
+    const execution = await runProcess("python3", ["-m", "coverage", "run", "--branch", "--source=.", entry], workspace, stdin);
+    if (execution.code !== 0) return { status: "FAIL", statement: null, branch: null, function: null, report: `coverage.py execution failed: ${(execution.stderr || execution.stdout || "no coverage output").slice(0, 500)}` };
+    const json = await runProcess("python3", ["-m", "coverage", "json", "-o", "coverage.json"], workspace, "");
+    if (json.code !== 0) return { status: "FAIL", statement: null, branch: null, function: null, report: `coverage.py JSON reporting failed: ${(json.stderr || json.stdout || "no coverage report").slice(0, 500)}` };
+    const report = JSON.parse(await readFile(join(workspace, "coverage.json"), "utf8")) as { files?: Record<string, { summary?: { covered_lines?: number; num_statements?: number; covered_branches?: number; num_branches?: number; covered_functions?: number; num_functions?: number } }> };
+    const summary = report.files?.[entry]?.summary ?? Object.values(report.files ?? {})[0]?.summary;
+    if (!summary) return { status: "FAIL", statement: null, branch: null, function: null, report: "coverage.py produced no source summary for the entrypoint." };
+    const percentage = (covered: number | undefined, total: number | undefined) => !total ? 100 : Math.round(((covered ?? 0) / total) * 100);
+    const statement = percentage(summary.covered_lines, summary.num_statements);
+    const branch = percentage(summary.covered_branches, summary.num_branches);
+    const functionPct = percentage(summary.covered_functions, summary.num_functions);
+    return { status: "PASS", statement, branch, function: functionPct, report: `coverage.py measured statement coverage ${statement}%, branch coverage ${branch}%, and function coverage ${functionPct}%.` };
+  } catch (error) {
+    return { status: "FAIL", statement: null, branch: null, function: null, report: `coverage.py reporting failed: ${error instanceof Error ? error.message.slice(0, 500) : "unknown coverage error"}` };
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
