@@ -9,8 +9,15 @@ describe("Phase 5 validation evidence", () => {
     expect(report.execution.stdout).toContain("Hello Ada");
     expect(report.generatedTests.count).toBeGreaterThan(0);
     expect(report.generatedTests.files[0].content).toContain("subprocess.run");
-    expect(report.generatedTests.files[0].content).toContain("boundary");
+    expect(report.generatedTests.categories).toEqual(["happy-path", "edge-case", "boundary-value", "invalid-input"]);
+    expect(report.generatedTests.count).toBe(4);
+    expect(report.generatedTests.files[0].content).toContain("def test_happy_path");
+    expect(report.generatedTests.files[0].content).toContain("def test_edge_case");
+    expect(report.generatedTests.files[0].content).toContain("def test_boundary_value");
+    expect(report.generatedTests.files[0].content).toContain("def test_invalid_input");
     expect(report.testSanitization.status).toBe("PASS");
+    expect(report.testExecution.status).toBe("PASS");
+    expect(report.testExecution.passed).toBe(4);
     expect(report.testExecution.output).toBeTruthy();
     expect(report.coverage.report).toBeTruthy();
     expect(report.coverage.statement).toBeTypeOf("number");
@@ -38,10 +45,11 @@ describe("Phase 5 validation evidence", () => {
   });
 
   it("sanitizes fences, duplicate tests, and imports outside the standard library", () => {
-    const result = sanitizeGeneratedTests("```python\nimport requests\n\ndef test_a():\n    assert 1 == 1\n\ndef test_a():\n    assert 1 == 1\n```\n");
+    const result = sanitizeGeneratedTests("```python\n# Generated tests\nHere is the test suite:\nimport requests\n\ndef test_a():\n    assert 1 == 1\n\ndef test_a():\n    assert 1 == 1\n```\n");
     expect(result.status).toBe("PASS");
     expect(result.content).not.toContain("```");
     expect(result.content).not.toContain("import requests");
-    expect(result.removed).toEqual(expect.arrayContaining(["markdown fences", "duplicate test", "external import"]));
+    expect(result.content).not.toContain("Here is the test suite:");
+    expect(result.removed).toEqual(expect.arrayContaining(["markdown fences", "markdown prose", "duplicate test", "external import"]));
   });
 });

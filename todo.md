@@ -379,3 +379,13 @@
 - [x] Display syntax and execution PASS/FAIL results without changing IDE, compiler, terminal, or LLM repair behavior
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified basic validation checkpoint
+
+## Automatic Test Generation
+
+- [x] Audit the existing generated-test, sanitization, execution, and validation-display contracts
+- [x] Add failing tests for happy-path, edge-case, boundary-value, and invalid-input generation
+- [x] Add failing tests for removing fences, Markdown, invalid imports, and duplicate tests before execution
+- [x] Implement deterministic generated-test creation and real sanitized test execution
+- [x] Display generated tests and complete test output in the validation interface
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified automatic test-generation checkpoint

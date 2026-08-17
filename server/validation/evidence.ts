@@ -71,16 +71,20 @@ function generateTests(language: RuntimeLanguage, files: SourceFile[], _baseline
   const inputVariable = source.match(/\b([A-Za-z_]\w*)\s*=\s*input\s*\(/)?.[1];
   const printName = Boolean(inputVariable && (source.includes(`print(${inputVariable})`) || source.includes(`print( ${inputVariable})`) || source.includes(`print(\"${inputVariable}\")`)));
   const printHello = Boolean(inputVariable && (source.includes(`print(\"Hello\", ${inputVariable})`) || source.includes(`print(\"Hello\",${inputVariable})`) || source.includes(`print('Hello', ${inputVariable})`)));
-  const printFString = inputVariable && source.includes(`{${inputVariable}}`);
+  const printFString = Boolean(inputVariable && source.includes(`{${inputVariable}}`));
   const cases = inputVariable ? [
-    ["happy-path", "Ada\\n"], ["edge-case", "\\n"], ["boundary-value", "0\\n"], ["invalid-input", "not-a-valid-value\\n"],
-  ].map(([label, value]) => {
-    const clean = value.trim();
-    const expected = printHello ? `Hello ${clean}\\n` : printFString ? `Hello, ${clean}!\\n` : printName ? `${clean}\\n` : null;
-    return { label, value, expected };
+    { name: "happy_path", label: "happy-path", value: "Ada\n" },
+    { name: "edge_case", label: "edge-case", value: "\n" },
+    { name: "boundary_value", label: "boundary-value", value: "0\n" },
+    { name: "invalid_input", label: "invalid-input", value: "not-a-valid-value\n" },
+  ].map(item => {
+    const clean = item.value.trim();
+    const expected = printHello ? `Hello ${clean}\n` : printFString ? `Hello, ${clean}!\n` : printName ? `${clean}\n` : null;
+    return { ...item, expected };
   }) : [];
   if (!cases.length || cases.some(item => item.expected === null)) return { count: 0, categories: [], files: [] };
-  const content = `import subprocess\nimport sys\n\nCASES = ${JSON.stringify(cases)}\n\ndef test_generated_cases():\n    for label, value, expected in CASES:\n        result = subprocess.run([sys.executable, ${JSON.stringify(entry)}], input=value, text=True, capture_output=True, timeout=2)\n        assert result.returncode == 0, f"{label} returned {result.returncode}: {result.stderr}"\n        assert result.stdout == expected, f"{label} expected {expected!r}, got {result.stdout!r}"\n`;
+  const caseDefinitions = cases.map(item => `\n\ndef test_${item.name}():\n    result = run_case(${JSON.stringify(item.value)})\n    assert result.returncode == 0, f\"${item.label} returned {result.returncode}: {result.stderr}\"\n    assert result.stdout == ${JSON.stringify(item.expected)}, f\"${item.label} expected {${JSON.stringify(item.expected)}!r}, got {result.stdout!r}\"`).join("");
+  const content = `import subprocess\nimport sys\n\ndef run_case(value):\n    return subprocess.run([sys.executable, ${JSON.stringify(entry)}], input=value, text=True, capture_output=True, timeout=2)${caseDefinitions}\n`;
   return { count: cases.length, categories, files: [{ path: "tests/generated_validation.py", content, language: "python" }] };
 }
 
@@ -91,12 +95,19 @@ export function sanitizeGeneratedTests(content: string): SanitizationEvidence {
   const seenTests = new Set<string>();
   const kept: string[] = [];
   const errors: string[] = [];
+  let skippingDuplicate = false;
   for (const line of lines) {
+    const trimmed = line.trim();
+    if (skippingDuplicate) {
+      if (!trimmed || /^\s+/.test(line)) continue;
+      skippingDuplicate = false;
+    }
+    if (/^(?:#\s*(?:generated|test|end)|here is|below is|generated tests?:|test suite:)/i.test(trimmed)) { removed.push("markdown prose"); continue; }
     const importMatch = line.match(/^\s*(?:from|import)\s+([\w.]+)/);
-    if (importMatch && !["pytest", "math", "json", "re", "sys", "typing", "dataclasses"].includes(importMatch[1].split(".")[0])) { removed.push("external import"); continue; }
+    if (importMatch && !["pytest", "math", "json", "re", "sys", "typing", "dataclasses", "subprocess"].includes(importMatch[1].split(".")[0])) { removed.push("external import"); continue; }
     const testMatch = line.match(/^\s*def\s+(test_[A-Za-z0-9_]+)\s*\(/);
     if (testMatch) {
-      if (seenTests.has(testMatch[1])) { removed.push("duplicate test"); continue; }
+      if (seenTests.has(testMatch[1])) { removed.push("duplicate test"); skippingDuplicate = true; continue; }
       seenTests.add(testMatch[1]);
     }
     kept.push(line);
@@ -121,7 +132,7 @@ async function executeGeneratedTests(language: RuntimeLanguage, files: SourceFil
     const testPath = join(workspace, generated.files[0].path);
     await mkdir(dirname(testPath), { recursive: true });
     await writeFile(testPath, sanitized.content, "utf8");
-    const result = await execFileAsync("pytest", ["-q", generated.files[0].path], { cwd: workspace, timeout: 10_000, maxBuffer: 500_000 });
+    const result = await execFileAsync("python3", ["-m", "pytest", "-q", generated.files[0].path], { cwd: workspace, timeout: 10_000, maxBuffer: 500_000 });
     const summary = `${result.stdout}\n${result.stderr}`.trim();
     const passed = Number(summary.match(/(\d+) passed/)?.[1] ?? 0);
     const failed = Number(summary.match(/(\d+) failed/)?.[1] ?? 0);
