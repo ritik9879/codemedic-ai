@@ -275,3 +275,10 @@
 - [x] Add and run a real end-to-end dashboard workflow test
 - [x] Re-run the complete suite, type check, build, and visual verification
 - [x] Read the complete TODO and save the final verified Phase 8 checkpoint
+
+## Terminal Input Failure Correction
+
+- [x] Reproduce the reported interactive stdin timeout with a real Python input() program
+- [x] Audit and fix terminal UI/WebSocket stdin delivery without weakening sandbox or timeout controls
+- [x] Add regression coverage for input delivery, prompt/output ordering, and terminal completion
+- [x] Run focused and full tests, type check, build, visual verification, and save a repair checkpoint

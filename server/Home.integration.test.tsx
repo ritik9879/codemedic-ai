@@ -7,6 +7,7 @@ import Home from "../client/src/pages/Home";
 const createAsync = vi.fn(async () => ({ session: { id: 7 } }));
 const saveAsync = vi.fn(async () => ({ success: true }));
 const monacoCapture = vi.hoisted(() => ({ current: null as any }));
+const webSocketCapture = vi.hoisted(() => ({ current: null as any }));
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: { name: "Test User" }, loading: false, isAuthenticated: true }) }));
 vi.mock("@/const", () => ({ startLogin: vi.fn() }));
@@ -25,6 +26,18 @@ vi.mock("@/lib/trpc", () => ({ trpc: {
 } }));
 vi.mock("@monaco-editor/react", () => ({ default: (props: any) => { monacoCapture.current = props; return <textarea aria-label="Monaco editor" value={props.value} onChange={event => props.onChange?.(event.target.value)} />; } }));
 vi.mock("xterm", () => ({ Terminal: class { loadAddon() {} open() {} onData() { return { dispose() {} }; } clear() {} write() {} dispose() {} } }));
+class TestWebSocket {
+  static OPEN = 1;
+  readyState = 1;
+  send = vi.fn();
+  close = vi.fn();
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  constructor() { webSocketCapture.current = this; }
+}
+
 vi.mock("xterm-addon-fit", () => ({ FitAddon: class { fit() {} } }));
 
 afterEach(() => { cleanup(); window.localStorage.clear(); vi.clearAllMocks(); });
@@ -50,6 +63,19 @@ describe("IDE acceptance UI", () => {
     render(<Home />);
     expect(monacoCapture.current.language).toBe("python");
     expect(monacoCapture.current.options).toMatchObject({ folding: true, suggestOnTriggerCharacters: true, quickSuggestions: true, wordBasedSuggestions: "allDocuments" });
+  });
+
+  it("sends visible program input to the active terminal session on Enter", async () => {
+    vi.stubGlobal("WebSocket", TestWebSocket);
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: /Run/i }));
+    await waitFor(() => expect(webSocketCapture.current).not.toBeNull());
+    webSocketCapture.current.onopen?.();
+    webSocketCapture.current.onmessage?.({ data: JSON.stringify({ type: "started" }) });
+    const input = screen.getByLabelText("Program input");
+    fireEvent.change(input, { target: { value: "Rithik" } });
+    fireEvent.keyDown(input, { key: "Enter", code: "Enter" });
+    expect(webSocketCapture.current.send).toHaveBeenCalledWith(JSON.stringify({ type: "input", data: "Rithik\\n" }));
   });
 
   it("restores the project explorer and active tab from persistent workspace storage", () => {
