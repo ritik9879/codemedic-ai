@@ -439,3 +439,13 @@
 - [x] Display the findings without changing validation or repair behavior
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified resource-sandbox security checkpoint
+
+## Final Security Dashboard
+
+- [x] Audit current security score, category mapping, risk thresholds, findings display, and no-touch boundaries
+- [x] Add failing tests for AST 20, filesystem 15, network 15, resource 25, and sandbox 25 weighted scoring
+- [x] Add failing tests for CRITICAL, HIGH, MEDIUM, and LOW risk thresholds
+- [x] Implement deterministic security score and security report with category details
+- [x] Display security findings, score, report, and recommended fixes
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified final-security-dashboard checkpoint

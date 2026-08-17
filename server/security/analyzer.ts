@@ -7,7 +7,7 @@ export type SecuritySeverity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export type SecurityCategory = "AST" | "SUBPROCESS" | "FILESYSTEM" | "NETWORK" | "RESOURCE" | "DEPENDENCY" | "SANDBOX";
 export type SecurityFinding = { rule: string; severity: SecuritySeverity; category?: SecurityCategory; file: string; line: number; affectedCode?: string; message: string; remediation: string };
 export type SecurityCategoryReport = { status: "PASS" | "FAIL"; findings: SecurityFinding[] };
-export type SecurityReport = { findings: SecurityFinding[]; categories: Record<SecurityCategory, SecurityCategoryReport>; score: number; riskLevel: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" };
+export type SecurityReport = { findings: SecurityFinding[]; categories: Record<SecurityCategory, SecurityCategoryReport>; score: number; riskLevel: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW"; report: string; recommendedFixes: string[] };
 
 const legacyRules: Array<{ rule: string; severity: SecuritySeverity; category: SecurityCategory; pattern: RegExp; message: string; remediation: string }> = [
   { rule: "PY-EVAL", severity: "CRITICAL", category: "AST", pattern: /\beval\s*\(/, message: "Dynamic evaluation can execute attacker-controlled code.", remediation: "Replace eval with explicit parsing or a constrained data format." },
@@ -158,6 +158,13 @@ export async function analyzeStaticResourceSandboxSecurity(file: { path: string;
   }
 }
 
+export type SecurityScoreCategories = { AST: boolean; FILESYSTEM: boolean; NETWORK: boolean; RESOURCE: boolean; SANDBOX: boolean };
+
+export function calculateSecurityScore(categories: SecurityScoreCategories): number {
+  const weights: Record<keyof SecurityScoreCategories, number> = { AST: 20, FILESYSTEM: 15, NETWORK: 15, RESOURCE: 25, SANDBOX: 25 };
+  return (Object.keys(weights) as Array<keyof SecurityScoreCategories>).reduce((total, category) => total + (categories[category] ? weights[category] : 0), 0);
+}
+
 export function securityRiskLevel(score: number): SecurityReport["riskLevel"] {
   if (score <= 40) return "CRITICAL";
   if (score <= 60) return "HIGH";
@@ -208,7 +215,17 @@ export async function analyzeSecurityReport(files: Array<{ path: string; content
     const categoryFindings = findings.filter(item => item.category === category);
     categories[category] = { status: categoryFindings.length ? "FAIL" : "PASS", findings: categoryFindings };
   }
-  const weights: Record<SecurityCategory, number> = { AST: 20, SUBPROCESS: 20, FILESYSTEM: 15, NETWORK: 15, RESOURCE: 15, SANDBOX: 15, DEPENDENCY: 0 };
-  const score = Math.max(0, Math.min(100, Object.entries(weights).reduce((total, [category, weight]) => total + (categories[category as SecurityCategory].status === "PASS" ? weight : 0), 0)));
-  return { findings, categories, score, riskLevel: securityRiskLevel(score) };
+  const score = calculateSecurityScore({ AST: categories.AST.status === "PASS", FILESYSTEM: categories.FILESYSTEM.status === "PASS", NETWORK: categories.NETWORK.status === "PASS", RESOURCE: categories.RESOURCE.status === "PASS", SANDBOX: categories.SANDBOX.status === "PASS" });
+  const riskLevel = securityRiskLevel(score);
+  const report = [
+    `AST analysis: ${categories.AST.status} / 20 points.`,
+    `File system analysis: ${categories.FILESYSTEM.status} / 15 points.`,
+    `Network analysis: ${categories.NETWORK.status} / 15 points.`,
+    `Resource analysis: ${categories.RESOURCE.status} / 25 points.`,
+    `Sandbox analysis: ${categories.SANDBOX.status} / 25 points.`,
+    `Security score: ${score}/100.`,
+    `Risk level: ${riskLevel}.`,
+  ].join("\\n");
+  const recommendedFixes = Array.from(new Set(findings.map(item => item.remediation)));
+  return { findings, categories, score, riskLevel, report, recommendedFixes };
 }

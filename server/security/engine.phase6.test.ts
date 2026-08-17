@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSecurityReport, analyzeStaticPythonSecurity, analyzeStaticFilesystemNetworkSecurity, analyzeStaticResourceSandboxSecurity, securityRiskLevel } from "./analyzer";
+import { analyzeSecurityReport, analyzeStaticPythonSecurity, analyzeStaticFilesystemNetworkSecurity, analyzeStaticResourceSandboxSecurity, calculateSecurityScore, securityRiskLevel } from "./analyzer";
 
 describe("Phase 6 Security Engine", () => {
   it("detects AST, subprocess, filesystem, network, resource, dependency, and sandbox risks independently", async () => {
@@ -108,6 +108,18 @@ describe("Phase 6 Security Engine", () => {
     expect(first.score).toBe(100);
     expect(first.riskLevel).toBe("LOW");
     expect(Object.values(first.categories).every(category => category.status === "PASS")).toBe(true);
+    expect(first.report).toContain("AST analysis");
+    expect(first.recommendedFixes).toEqual([]);
+  });
+
+  it("applies the requested AST, filesystem, network, resource, and sandbox weights", () => {
+    const passing = { AST: true, FILESYSTEM: true, NETWORK: true, RESOURCE: true, SANDBOX: true };
+    expect(calculateSecurityScore(passing)).toBe(100);
+    expect(calculateSecurityScore({ ...passing, AST: false })).toBe(80);
+    expect(calculateSecurityScore({ ...passing, FILESYSTEM: false })).toBe(85);
+    expect(calculateSecurityScore({ ...passing, NETWORK: false })).toBe(85);
+    expect(calculateSecurityScore({ ...passing, RESOURCE: false })).toBe(75);
+    expect(calculateSecurityScore({ ...passing, SANDBOX: false })).toBe(75);
   });
 
   it("maps score boundaries to the required risk levels", () => {
