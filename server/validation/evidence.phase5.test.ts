@@ -1,5 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { buildValidationEvidence, sanitizeGeneratedTests } from "./evidence";
+import { buildValidationEvidence, calculateValidationScore, finalDecision, sanitizeGeneratedTests } from "./evidence";
+
+describe("Final validation report scoring", () => {
+  it("applies the exact 10/15/20/15/15/25 weights", () => {
+    const score = calculateValidationScore({ syntax: "PASS", execution: "PASS", tests: 1, testCount: 1, statement: 100, branch: 100, function: 100, mutation: 100, stability: "PASS" });
+    expect(score).toBe(100);
+    expect(finalDecision(score)).toBe("AUTO_APPLY");
+  });
+
+  it("maps the exact score thresholds to the requested decisions", () => {
+    expect(finalDecision(0)).toBe("REJECT");
+    expect(finalDecision(69)).toBe("REJECT");
+    expect(finalDecision(70)).toBe("NEEDS_REVIEW");
+    expect(finalDecision(89)).toBe("NEEDS_REVIEW");
+    expect(finalDecision(90)).toBe("AUTO_APPLY");
+    expect(finalDecision(100)).toBe("AUTO_APPLY");
+  });
+
+  it("produces the same report score for the same repaired code", async () => {
+    const files = [{ path: "main.py", content: "print(\"Hello\")" }];
+    const first = await buildValidationEvidence("python", files, "");
+    const second = await buildValidationEvidence("python", files, "");
+    expect({ score: first.reliabilityScore, decision: first.decision, reasons: first.decisionReasons }).toEqual({ score: second.reliabilityScore, decision: second.decision, reasons: second.decisionReasons });
+  });
+});
 
 describe("Phase 5 validation evidence", () => {
   it("produces visible syntax, execution, tests, coverage, mutation, differential, and decision evidence", async () => {
@@ -28,6 +52,10 @@ describe("Phase 5 validation evidence", () => {
     expect(report.mutation.report).toBeTruthy();
     expect(report.differential.report).toBeTruthy();
     expect(report.reliabilityScore).toBeGreaterThanOrEqual(0);
+    expect(report.validationScore).toBe(report.reliabilityScore);
+    expect(report.finalDecision).toBe(report.decision);
+    expect(report.validationReport).toContain("Syntax");
+    expect(report.validationReport).toContain("Stability");
     expect(report.reliabilityScore).toBeLessThanOrEqual(100);
     expect(report.decisionReasons.length).toBeGreaterThan(0);
     expect(report.securityFindings).toEqual([]);

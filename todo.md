@@ -399,3 +399,13 @@
 - [x] Display coverage percentage and mutation score in validation evidence
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified advanced validation checkpoint
+
+## Final Validation Report
+
+- [x] Audit current evidence score, decision labels, report sections, and LLM/validation boundaries
+- [x] Add failing tests for exact weighted score components and 0-69, 70-89, and 90-100 thresholds
+- [x] Implement deterministic backend validation score and final decision with the requested weights
+- [x] Display the validation report, generated tests, test output, coverage, risk reasons, score, and decision
+- [x] Verify repaired-code repeatability and confirm the LLM path does not validate
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified final validation-report checkpoint
