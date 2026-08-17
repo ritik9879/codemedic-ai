@@ -117,6 +117,26 @@ export async function analyzeStaticPythonSecurity(file: { path: string; content:
   }
 }
 
+const filesystemNetworkRules = new Set(["FILESYSTEM-MUTATION", "NETWORK-ACCESS"]);
+const networkModules = new Set(["requests", "urllib", "socket", "ftplib", "paramiko", "http"]);
+
+export async function analyzeStaticFilesystemNetworkSecurity(file: { path: string; content: string }): Promise<SecurityFinding[]> {
+  try {
+    const parsed = await execFileAsync("python3", ["-c", astScript, file.content], { timeout: 5000, maxBuffer: 500_000 });
+    const data = JSON.parse(parsed.stdout) as { calls: Array<{ name: string; line: number }>; imports: Array<{ name: string; line: number }> };
+    const findings: SecurityFinding[] = [];
+    addCallFindings(file, data.calls, findings);
+    for (const item of data.imports) {
+      const root = item.name.split(".")[0];
+      if (networkModules.has(root)) findings.push(finding("NETWORK-ACCESS", "HIGH", "NETWORK", file.path, item.line, file.content, `Network-capable module ${item.name} can exfiltrate data or bypass network policy.`, "Remove network access or route it through an approved, policy-controlled service."));
+    }
+    return findings.filter(item => filesystemNetworkRules.has(item.rule));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "AST parsing failed.";
+    return [finding("AST-PARSE-FAIL", "CRITICAL", "AST", file.path, 1, file.content, `The source could not be parsed by the Python AST parser: ${message.slice(0, 200)}`, "Fix syntax before filesystem and network analysis can be considered complete.")];
+  }
+}
+
 export function securityRiskLevel(score: number): SecurityReport["riskLevel"] {
   if (score <= 40) return "CRITICAL";
   if (score <= 60) return "HIGH";

@@ -419,3 +419,13 @@
 - [x] Display the static security findings without changing validation or repair behavior
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified static-security checkpoint
+
+## Static Filesystem and Network Security Analysis
+
+- [x] Audit existing AST filesystem/network rules, findings display, and IDE/compiler/terminal/LLM/validation no-touch boundaries
+- [x] Add failing tests for open, remove, unlink, rename, chmod, and shutil.rmtree detection
+- [x] Add failing tests for requests, urllib, socket, ftplib, paramiko, and http.client detection
+- [x] Implement deterministic filesystem and network findings with severity and recommended fixes
+- [x] Display the findings without changing validation or repair behavior
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified filesystem-network security checkpoint

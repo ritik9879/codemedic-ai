@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSecurityReport, analyzeStaticPythonSecurity, securityRiskLevel } from "./analyzer";
+import { analyzeSecurityReport, analyzeStaticPythonSecurity, analyzeStaticFilesystemNetworkSecurity, securityRiskLevel } from "./analyzer";
 
 describe("Phase 6 Security Engine", () => {
   it("detects AST, subprocess, filesystem, network, resource, dependency, and sandbox risks independently", async () => {
@@ -34,6 +34,31 @@ describe("Phase 6 Security Engine", () => {
     expect(findings).toHaveLength(8);
     expect(findings.every(finding => finding.file === "main.py" && finding.line > 0 && finding.severity && finding.message)).toBe(true);
     expect(findings.map(finding => finding.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("detects requested filesystem and network operations with severity and fixes", async () => {
+    const source = [
+      "open(\"data.txt\")",
+      "remove(\"data.txt\")",
+      "unlink(\"data.txt\")",
+      "rename(\"a\", \"b\")",
+      "chmod(\"data.txt\", 0o600)",
+      "shutil.rmtree(\"tmp\")",
+      "import requests",
+      "import urllib",
+      "import socket",
+      "import ftplib",
+      "import paramiko",
+      "import http.client",
+    ].join("\n");
+    const findings = await analyzeStaticFilesystemNetworkSecurity({ path: "unsafe.py", content: source });
+    expect(findings.map(finding => finding.rule)).toEqual(expect.arrayContaining([
+      "FILESYSTEM-MUTATION", "NETWORK-ACCESS",
+    ]));
+    expect(findings.length).toBeGreaterThanOrEqual(12);
+    expect(findings.every(finding => finding.file === "unsafe.py" && finding.line > 0 && finding.severity && finding.message && finding.remediation)).toBe(true);
+    expect(findings.some(finding => finding.rule === "FILESYSTEM-MUTATION" && finding.remediation.length > 0)).toBe(true);
+    expect(findings.some(finding => finding.rule === "NETWORK-ACCESS" && finding.remediation.length > 0)).toBe(true);
   });
 
   it("detects shell flags, HTTP clients, memory and CPU abuse, and unused dependencies", async () => {
