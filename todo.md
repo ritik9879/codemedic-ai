@@ -282,3 +282,10 @@
 - [x] Audit and fix terminal UI/WebSocket stdin delivery without weakening sandbox or timeout controls
 - [x] Add regression coverage for input delivery, prompt/output ordering, and terminal completion
 - [x] Run focused and full tests, type check, build, visual verification, and save a repair checkpoint
+
+## Terminal Interactive Input and Rendering Correction
+
+- [x] Reproduce literal escape rendering and failed keyboard input with a real Python input() program
+- [x] Trace and fix Xterm keyboard input, program-input submission, WebSocket frames, and terminal output normalization
+- [x] Add regression tests for keyboard input, newline delivery, and literal escape-free output
+- [x] Run real interactive tests, full regression, type check, build, visual verification, and save a repair checkpoint

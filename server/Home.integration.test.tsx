@@ -75,7 +75,7 @@ describe("IDE acceptance UI", () => {
     const input = screen.getByLabelText("Program input");
     fireEvent.change(input, { target: { value: "Rithik" } });
     fireEvent.keyDown(input, { key: "Enter", code: "Enter" });
-    expect(webSocketCapture.current.send).toHaveBeenCalledWith(JSON.stringify({ type: "input", data: "Rithik\\n" }));
+    expect(webSocketCapture.current.send).toHaveBeenCalledWith(JSON.stringify({ type: "input", data: "Rithik\n" }));
   });
 
   it("restores the project explorer and active tab from persistent workspace storage", () => {
