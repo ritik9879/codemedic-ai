@@ -313,15 +313,15 @@
 
 ## C-Only Execution Test
 
-- [ ] Run the exact C scanf/printf program through the real compiler and PTY terminal path
-- [ ] Verify real stdin, prompt/output, stderr, compilation, clean exit, and timeout behavior
-- [ ] Generate and deliver a C-only test report without testing or modifying other modules
+- [x] Run the exact C scanf/printf program through the real compiler and PTY terminal path
+- [x] Verify real stdin, prompt/output, stderr, compilation, clean exit, and timeout behavior
+- [x] Generate and deliver a C-only test report without testing or modifying other modules
 
 ## Exact C++-Only Execution Test
 
-- [ ] Run the exact provided C++ cin/cout program unchanged through the real compiler and PTY terminal path
-- [ ] Verify compilation, real stdin, prompt/output, stderr, clean exit, and timeout behavior
-- [ ] Generate and deliver an evidence-based C++-only test report without testing or modifying other modules
+- [x] Run the exact provided C++ cin/cout program unchanged through the real compiler and PTY terminal path
+- [x] Verify compilation, real stdin, prompt/output, stderr, clean exit, and timeout behavior
+- [x] Generate and deliver an evidence-based C++-only test report without testing or modifying other modules
 
 ## Terminal Performance Optimization and Benchmarks
 
