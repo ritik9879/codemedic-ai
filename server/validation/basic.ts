@@ -3,11 +3,13 @@ import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { transformSync } from "esbuild";
 import { runProgram, type RuntimeLanguage, type SourceFile } from "../execution/runner";
+import type { LanguageId } from "../../shared/languageCapabilities";
 
 const execFileAsync = promisify(execFile);
 const COMMAND_TIMEOUT_MS = 10_000;
-type BasicLanguage = "python" | "c" | "cpp";
+type BasicLanguage = LanguageId;
 type Status = "PASS" | "FAIL";
 
 export type BasicValidationResult = {
@@ -34,7 +36,19 @@ async function checkPythonSyntax(files: SourceFile[]) {
   return { status: "PASS" as const, report: "Python ast.parse accepted every Python source file.", stderr: "" };
 }
 
-async function checkClangSyntax(language: Exclude<BasicLanguage, "python">, files: SourceFile[]) {
+function checkScriptSyntax(language: Exclude<BasicLanguage, "python" | "c" | "cpp">, files: SourceFile[]) {
+  const loader = language === "typescript" ? "ts" : "js";
+  const sourceFiles = files.filter(item => language === "typescript" ? /\.(ts|tsx)$/.test(item.path) : /\.(js|mjs|cjs)$/.test(item.path));
+  if (!sourceFiles.length) return { status: "FAIL" as const, report: `No ${language} source file was supplied.`, stderr: "" };
+  try {
+    for (const file of sourceFiles) transformSync(file.content, { loader, format: "cjs", target: "node22", sourcefile: file.path });
+    return { status: "PASS" as const, report: `${language === "typescript" ? "esbuild" : "JavaScript parser"} accepted every ${language} source file.`, stderr: "" };
+  } catch (error) {
+    return { status: "FAIL" as const, report: `${language} syntax validation rejected the source.`, stderr: (error instanceof Error ? error.message : "Parser rejected the source.").slice(0, 2_000) };
+  }
+}
+
+async function checkClangSyntax(language: Exclude<BasicLanguage, "python" | "javascript" | "typescript">, files: SourceFile[]) {
   const compiler = language === "cpp" ? "clang++" : "clang";
   const extension = language === "cpp" ? ".cpp" : ".c";
   const sourceFiles = files.filter(item => item.path.endsWith(extension));
@@ -58,7 +72,7 @@ async function checkClangSyntax(language: Exclude<BasicLanguage, "python">, file
 
 export async function validateBasic(language: BasicLanguage, files: SourceFile[], stdin: string): Promise<BasicValidationResult> {
   const logs: string[] = [];
-  const syntax = language === "python" ? await checkPythonSyntax(files) : await checkClangSyntax(language, files);
+  const syntax = language === "python" ? await checkPythonSyntax(files) : language === "javascript" || language === "typescript" ? checkScriptSyntax(language, files) : await checkClangSyntax(language, files);
   logs.push(`Syntax ${syntax.status}: ${syntax.report}`);
   if (syntax.status === "FAIL") {
     const stderr = `Syntax validation failed${syntax.stderr ? `\n${syntax.stderr}` : ""}`;

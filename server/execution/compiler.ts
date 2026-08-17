@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { tmpdir } from "node:os";
+import type { LanguageId } from "../../shared/languageCapabilities";
 
-export type CompilerLanguage = "python" | "c" | "cpp";
+export type CompilerLanguage = LanguageId;
 export type CompilerFile = { path: string; content: string };
 export type CompilerFailure = { phase: "prepare" | "compile"; message: string; stdout: string; stderr: string; exitCode: number | null; timedOut: boolean };
 export type LaunchPlan = { workspace: string; command: string; args: string[]; cleanup: () => Promise<void> };
@@ -16,9 +17,12 @@ const SANDBOX_MEMORY = "536870912";
 const SANDBOX_CPU = "5";
 const SANDBOX_FILE_SIZE = "10485760";
 const SANDBOX_PROCESSES = "64";
+const NODE_SANDBOX_MEMORY = "1073741824";
+const NODE_BIN = process.execPath;
+const ESBUILD_SCRIPT = join(process.cwd(), "node_modules/esbuild/bin/esbuild");
 
-function sandbox(command: string, args: string[]) {
-  return { command: "unshare", args: ["--user", "--map-root-user", "--mount", "--pid", "--fork", "--mount-proc", "--net", "prlimit", `--cpu=${SANDBOX_CPU}`, `--as=${SANDBOX_MEMORY}`, `--fsize=${SANDBOX_FILE_SIZE}`, `--nproc=${SANDBOX_PROCESSES}`, "--", command, ...args] };
+function sandbox(command: string, args: string[], memory = SANDBOX_MEMORY) {
+  return { command: "unshare", args: ["--user", "--map-root-user", "--mount", "--pid", "--fork", "--mount-proc", "--net", "prlimit", `--cpu=${SANDBOX_CPU}`, `--as=${memory}`, `--fsize=${SANDBOX_FILE_SIZE}`, `--nproc=${SANDBOX_PROCESSES}`, "--", command, ...args] };
 }
 
 function safePath(path: string) {
@@ -27,9 +31,9 @@ function safePath(path: string) {
   return normalized;
 }
 
-function runCompiler(command: string, args: string[], cwd: string) {
+function runCompiler(command: string, args: string[], cwd: string, memory = SANDBOX_MEMORY) {
   return new Promise<{ stdout: string; stderr: string; exitCode: number | null; timedOut: boolean }>(resolve => {
-    const wrapped = sandbox(command, args);
+    const wrapped = sandbox(command, args, memory);
     const child = spawn(wrapped.command, wrapped.args, { cwd, env: { PATH: process.env.PATH ?? "", HOME: cwd }, stdio: ["ignore", "pipe", "pipe"], detached: true });
     let stdout = "";
     let stderr = "";
@@ -41,6 +45,11 @@ function runCompiler(command: string, args: string[], cwd: string) {
     child.once("error", error => { stderr += error.message; });
     child.once("close", exitCode => { clearTimeout(timer); resolve({ stdout, stderr, exitCode, timedOut }); });
   });
+}
+
+function sourceFilesFor(language: CompilerLanguage, files: CompilerFile[], workspace: string) {
+  const extensions = language === "python" ? /\.py$/ : language === "c" ? /\.c$/ : language === "cpp" ? /\.(cc|cpp|cxx)$/ : language === "javascript" ? /\.(js|mjs|cjs)$/ : /\.(ts|tsx)$/;
+  return files.filter(file => extensions.test(file.path)).map(file => join(workspace, safePath(file.path)));
 }
 
 export async function compileProject(language: CompilerLanguage, files: CompilerFile[]): Promise<CompileResult> {
@@ -57,8 +66,33 @@ export async function compileProject(language: CompilerLanguage, files: Compiler
     }
     const paths = files.map(file => join(workspace, safePath(file.path)));
     const cleanup = () => rm(workspace, { recursive: true, force: true });
-    if (language === "python") { const launch = sandbox("python3", ["-u", paths[0]]); return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } }; }
-    const sourcePaths = paths.filter(path => language === "c" ? /\.c$/.test(path) : /\.(cc|cpp|cxx)$/.test(path));
+    if (language === "python") {
+      const launch = sandbox("python3", ["-u", paths.find(path => /\.py$/.test(path)) ?? paths[0]]);
+      return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } };
+    }
+    if (language === "javascript") {
+      const entry = paths.find(path => /\.(js|mjs|cjs)$/.test(path));
+      if (!entry) throw new Error("No JavaScript source file was provided");
+      const launch = sandbox(NODE_BIN, ["--max-old-space-size=256", entry], NODE_SANDBOX_MEMORY);
+      return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } };
+    }
+    if (language === "typescript") {
+      const sourcePaths = sourceFilesFor(language, files, workspace);
+      if (!sourcePaths.length) throw new Error("No TypeScript source file was provided");
+      const outputDir = join(workspace, ".codemedic-ts-output");
+      await mkdir(outputDir, { recursive: true });
+      const compile = await runCompiler(NODE_BIN, ["--max-old-space-size=256", ESBUILD_SCRIPT, "--platform=node", "--format=cjs", "--target=node22", `--outdir=${outputDir}`, ...sourcePaths], workspace, NODE_SANDBOX_MEMORY);
+      if (compile.exitCode !== 0 || compile.timedOut) {
+        await cleanup();
+        return { ok: false, failure: { phase: "compile", message: compile.timedOut ? "TypeScript compilation timed out" : "TypeScript compilation failed", ...compile } };
+      }
+      const entry = sourcePaths.find(path => /\.(ts|tsx)$/.test(path));
+      if (!entry) throw new Error("No TypeScript entrypoint was provided");
+      const outputEntry = join(outputDir, relative(workspace, entry).replace(/\.(tsx?|mts|cts)$/, ".js"));
+      const launch = sandbox(NODE_BIN, ["--max-old-space-size=256", outputEntry], NODE_SANDBOX_MEMORY);
+      return { ok: true, plan: { workspace, command: launch.command, args: launch.args, cleanup } };
+    }
+    const sourcePaths = sourceFilesFor(language, files, workspace);
     if (!sourcePaths.length) throw new Error(`No ${language} source file was provided`);
     const executable = join(workspace, "codemedic_program");
     const command = language === "c" ? "gcc" : "g++";

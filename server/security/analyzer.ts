@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import type { CapabilityStatus, LanguageId } from "../../shared/languageCapabilities";
 
 const execFileAsync = promisify(execFile);
 
@@ -7,7 +8,7 @@ export type SecuritySeverity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export type SecurityCategory = "AST" | "SUBPROCESS" | "FILESYSTEM" | "NETWORK" | "RESOURCE" | "DEPENDENCY" | "SANDBOX";
 export type SecurityFinding = { rule: string; severity: SecuritySeverity; category?: SecurityCategory; file: string; line: number; affectedCode?: string; message: string; remediation: string };
 export type SecurityCategoryReport = { status: "PASS" | "FAIL"; findings: SecurityFinding[] };
-export type SecurityReport = { findings: SecurityFinding[]; categories: Record<SecurityCategory, SecurityCategoryReport>; score: number; riskLevel: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW"; report: string; recommendedFixes: string[] };
+export type SecurityReport = { findings: SecurityFinding[]; categories: Record<SecurityCategory, SecurityCategoryReport>; score: number; riskLevel: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW"; report: string; recommendedFixes: string[]; analysisStatus: CapabilityStatus; analysisStatusDetail: string };
 
 const legacyRules: Array<{ rule: string; severity: SecuritySeverity; category: SecurityCategory; pattern: RegExp; message: string; remediation: string }> = [
   { rule: "PY-EVAL", severity: "CRITICAL", category: "AST", pattern: /\beval\s*\(/, message: "Dynamic evaluation can execute attacker-controlled code.", remediation: "Replace eval with explicit parsing or a constrained data format." },
@@ -182,7 +183,20 @@ export function analyzeSecurity(files: Array<{ path: string; content: string }>)
   return findings;
 }
 
-export async function analyzeSecurityReport(files: Array<{ path: string; content: string }>): Promise<SecurityReport> {
+export async function analyzeSecurityReport(files: Array<{ path: string; content: string }>, language: LanguageId = "python"): Promise<SecurityReport> {
+  const analysisStatus: CapabilityStatus = language === "python" ? "SUPPORTED" : "PARTIALLY_SUPPORTED";
+  const analysisStatusDetail = language === "python" ? "Python AST, filesystem, network, resource, and sandbox rules are active." : `Generic lexical security rules are active for ${language}; Python AST-specific rules are not claimed.`;
+  if (language !== "python") {
+    const findings = analyzeSecurity(files);
+    const categories = {} as Record<SecurityCategory, SecurityCategoryReport>;
+    for (const category of ["AST", "SUBPROCESS", "FILESYSTEM", "NETWORK", "RESOURCE", "DEPENDENCY", "SANDBOX"] as SecurityCategory[]) {
+      const categoryFindings = findings.filter(item => item.category === category);
+      categories[category] = { status: categoryFindings.length ? "FAIL" : "PASS", findings: categoryFindings };
+    }
+    const score = calculateSecurityScore({ AST: categories.AST.status === "PASS", FILESYSTEM: categories.FILESYSTEM.status === "PASS", NETWORK: categories.NETWORK.status === "PASS", RESOURCE: categories.RESOURCE.status === "PASS", SANDBOX: categories.SANDBOX.status === "PASS" });
+    const riskLevel = securityRiskLevel(score);
+    return { findings, categories, score, riskLevel, report: `Security analysis: ${analysisStatus}. ${analysisStatusDetail}\\nSecurity score: ${score}/100.\\nRisk level: ${riskLevel}.`, recommendedFixes: Array.from(new Set(findings.map(item => item.remediation))), analysisStatus, analysisStatusDetail };
+  }
   const findings: SecurityFinding[] = [];
   for (const file of files) {
     try {
@@ -227,5 +241,5 @@ export async function analyzeSecurityReport(files: Array<{ path: string; content
     `Risk level: ${riskLevel}.`,
   ].join("\\n");
   const recommendedFixes = Array.from(new Set(findings.map(item => item.remediation)));
-  return { findings, categories, score, riskLevel, report, recommendedFixes };
+  return { findings, categories, score, riskLevel, report, recommendedFixes, analysisStatus, analysisStatusDetail };
 }

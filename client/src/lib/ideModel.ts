@@ -1,4 +1,4 @@
-export type IdeLanguage = "python" | "c" | "cpp";
+export type IdeLanguage = "python" | "c" | "cpp" | "javascript" | "typescript";
 export type IdeFile = { path: string; content: string; language: IdeLanguage };
 export type WorkspaceSnapshot = { files: IdeFile[]; activePath: string };
 export const editorOptions = { folding: true, suggestOnTriggerCharacters: true, quickSuggestions: true, wordBasedSuggestions: "allDocuments", automaticLayout: true, minimap: { enabled: false } } as const;
@@ -7,7 +7,10 @@ export function languageForPath(path: string): IdeLanguage {
   const extension = path.toLowerCase().split(".").pop();
   if (extension === "py") return "python";
   if (extension === "c") return "c";
-  return "cpp";
+  if (["cc", "cpp", "cxx"].includes(extension ?? "")) return "cpp";
+  if (["js", "mjs", "cjs"].includes(extension ?? "")) return "javascript";
+  if (["ts", "tsx", "mts", "cts"].includes(extension ?? "")) return "typescript";
+  return "javascript";
 }
 
 function validatePath(path: string) {
@@ -16,7 +19,7 @@ function validatePath(path: string) {
 function assertUnique(files: IdeFile[]) { if (new Set(files.map(file => file.path)).size !== files.length) throw new Error("Duplicate file path"); }
 
 export function nextFilePath(files: IdeFile[], language: IdeLanguage) {
-  const extension = language === "python" ? "py" : language;
+  const extension = language === "python" ? "py" : language === "javascript" ? "js" : language === "typescript" ? "ts" : language;
   let index = files.length + 1;
   while (files.some(file => file.path === `untitled-${index}.${extension}`)) index += 1;
   return `untitled-${index}.${extension}`;

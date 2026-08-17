@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, rm, mkdir, readdir, readFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { runProgram, type ExecutionResult, type RuntimeLanguage, type SourceFile } from "../execution/runner";
+import { transformSync } from "esbuild";
 import { analyzeSecurity, type SecurityFinding } from "../security/analyzer";
 
 const execFileAsync = promisify(execFile);
@@ -80,8 +81,19 @@ async function syntaxEvidence(language: RuntimeLanguage, files: SourceFile[]) {
       return { status: "FAIL" as const, report: "Python ast.parse rejected the candidate.", details: detail.slice(0, 500) };
     }
   }
+  if (language === "javascript" || language === "typescript") {
+    try {
+      const loader = language === "typescript" ? "ts" : "js";
+      const matching = files.filter(file => language === "typescript" ? /\.(ts|tsx)$/.test(file.path) : /\.(js|mjs|cjs)$/.test(file.path));
+      if (!matching.length) return { status: "FAIL" as const, report: `No ${language} source file was supplied.`, details: "The selected language has no matching source file." };
+      for (const file of matching) transformSync(file.content, { loader, format: "cjs", target: "node22", sourcefile: file.path });
+      return { status: "PASS" as const, report: `esbuild accepted every ${language} source file.`, details: "Script syntax validation completed in the backend." };
+    } catch (error) {
+      return { status: "FAIL" as const, report: `esbuild rejected the ${language} candidate.`, details: (error instanceof Error ? error.message : "Parser rejected the candidate.").slice(0, 500) };
+    }
+  }
   const compiler = language === "cpp" ? "clang++" : language === "c" ? "clang" : null;
-  if (!compiler) return { status: "NOT_CONFIGURED" as const, report: "Language-specific syntax validation is not configured for this language.", details: "No clang adapter is defined for this language." };
+  if (!compiler) return { status: "NOT_CONFIGURED" as const, report: "Language-specific syntax validation is not configured for this language.", details: "No syntax adapter is defined for this language." };
   const workspace = await mkdtemp(join(tmpdir(), "codemedic-validation-"));
   try {
     for (const file of files.filter(item => /\.(c|cc|cpp|cxx)$/.test(item.path))) {

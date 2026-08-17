@@ -194,3 +194,25 @@ button { cursor: pointer; }
 .final-report-panel .history-card span {
   overflow-wrap: anywhere;
 }
+
+.capability-matrix { height: 100%; overflow: auto; padding: 15px 17px; color: #cbd4df; }
+.capability-matrix-head { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 12px; }
+.capability-matrix-head h3 { margin: 5px 0 0; color: #dce6ef; font: 600 16px 'JetBrains Mono', monospace; }
+.capability-matrix-head p { max-width: 680px; margin: 6px 0 0; color: #8491a2; font-size: 10px; line-height: 1.5; }
+.capability-table-wrap { overflow-x: auto; border: 1px solid #26313d; border-radius: 8px; background: #11161e; }
+.capability-table { width: 100%; min-width: 1100px; border-collapse: collapse; font-size: 10px; }
+.capability-table th, .capability-table td { padding: 10px; border-right: 1px solid #202a35; border-bottom: 1px solid #202a35; vertical-align: top; text-align: left; }
+.capability-table thead th { position: sticky; top: 0; z-index: 1; color: #8f9cad; background: #171e27; font: 600 9px 'JetBrains Mono', monospace; letter-spacing: .04em; }
+.capability-table tbody th { width: 120px; color: #d7e0e9; background: #151b23; }
+.capability-table tbody th strong, .capability-table tbody th span { display: block; }
+.capability-table tbody th span { margin-top: 4px; color: #718092; font: 9px 'JetBrains Mono', monospace; }
+.capability-table td { min-width: 150px; color: #9eabba; }
+.capability-table td small { display: block; margin-top: 7px; color: #748194; font-size: 9px; line-height: 1.45; }
+.capability-status { display: inline-flex; padding: 3px 6px; border: 1px solid; border-radius: 999px; font: 700 8px 'JetBrains Mono', monospace; letter-spacing: .03em; white-space: nowrap; }
+.capability-supported { color: #88e3aa; border-color: #35684a; background: #173124; }
+.capability-partial { color: #f2c979; border-color: #705b2b; background: #382d17; }
+.capability-unavailable { color: #aab5c2; border-color: #4a5563; background: #242b34; }
+.capability-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 11px; color: #7f8d9f; font: 9px 'JetBrains Mono', monospace; }
+.capability-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.capability-dot { width: 7px; height: 7px; border-radius: 50%; }
+@media (max-width: 900px) { .capability-table { min-width: 980px; } }

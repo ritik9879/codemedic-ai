@@ -15,10 +15,11 @@ import { compareProjectVersions, createProject, createProjectVersion, deleteProj
 import { getDashboardAnalytics } from "./operations/analyticsService";
 import { createStructuredLog } from "./operations/monitoring";
 import { runIntegratedWorkflow } from "./workflow/integrated";
+import type { LanguageId } from "../shared/languageCapabilities";
 
-const language = z.enum(["python", "javascript", "typescript", "java", "cpp"]);
+const language = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
-const basicLanguage = z.enum(["python", "c", "cpp"]);
+const basicLanguage = z.enum(["python", "c", "cpp", "javascript", "typescript"]);
 
 export function isSafeFilePath(path: string) { return /^[\w./-]+$/.test(path) && !path.includes(".."); }
 const fileInput = z.object({ path: z.string().min(1).max(240).refine(isSafeFilePath, "Invalid or unsafe file path"), content: z.string().max(100_000), language: z.string().optional() });
@@ -86,7 +87,7 @@ export const appRouter = router({
     securityAnalyze: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), files: fileListInput })).mutation(async ({ ctx, input }) => {
       const session = await getOwnedSession(ctx.user.id, input.sessionId);
       if (!session) throw new Error("Session not found");
-      const report = await analyzeSecurityReport(input.files.map(file => ({ path: file.path, content: file.content })));
+      const report = await analyzeSecurityReport(input.files.map(file => ({ path: file.path, content: file.content })), session.language as LanguageId);
       console.log(JSON.stringify(createStructuredLog("INFO", "security.analysis.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, findings: report.findings.length, riskLevel: report.riskLevel })));
       if (input.projectId) { const db = await requireDb(); if (!await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); await db.insert(securityHistory).values({ projectId: input.projectId, userId: ctx.user.id, report }); }
       return report;

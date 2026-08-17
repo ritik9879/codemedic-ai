@@ -477,3 +477,13 @@
 - [x] Add authenticated reopen, compare, and export report procedures and UI actions
 - [x] Verify rollback leaves no partial writes and run full regression, TypeScript, build, and visual checks
 - [x] Save the verified transactional workflow-run checkpoint
+
+## Language Capability Matrix
+
+- [x] Audit current compiler, runtime, validation, test-generation, coverage, mutation, and security language boundaries
+- [x] Define explicit SUPPORTED, PARTIALLY_SUPPORTED, and NOT_SUPPORTED capability contracts for Python, C, C++, JavaScript, and TypeScript
+- [x] Add failing backend tests for all five languages and all seven capability categories
+- [x] Implement language-aware capability reporting without converting unsupported analyses into failures
+- [x] Wire the capability matrix into the workspace UI with clear status labels and explanations
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified language capability matrix checkpoint

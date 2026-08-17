@@ -2,6 +2,7 @@ import { runProgram, type ExecutionResult, type RuntimeLanguage, type SourceFile
 import { repairCodeWithFallback, type RepairModel, type RepairOutput } from "../repair/orchestrator";
 import { buildValidationEvidence } from "../validation/evidence";
 import { analyzeSecurityReport, type SecurityReport } from "../security/analyzer";
+import type { LanguageId } from "../../shared/languageCapabilities";
 
 type ValidationEvidence = Awaited<ReturnType<typeof buildValidationEvidence>>;
 
@@ -17,7 +18,7 @@ type WorkflowDependencies = {
   execute?: (language: RuntimeLanguage, files: SourceFile[], stdin: string) => Promise<ExecutionResult>;
   repair?: (input: WorkflowInput) => Promise<RepairOutput>;
   validate?: (language: RuntimeLanguage, files: SourceFile[], stdin: string) => Promise<ValidationEvidence>;
-  security?: (files: SourceFile[]) => Promise<SecurityReport>;
+  security?: (files: SourceFile[], language?: LanguageId) => Promise<SecurityReport>;
 };
 
 export type IntegratedFinalReport = {
@@ -60,13 +61,13 @@ function decide(evidence: ValidationEvidence, security: SecurityReport) {
 export async function runIntegratedWorkflow(input: WorkflowInput, dependencies: WorkflowDependencies = {}): Promise<IntegratedWorkflowResult> {
   const execute = dependencies.execute ?? runProgram;
   const repair = dependencies.repair ?? (request => repairCodeWithFallback(request));
-  const validate = dependencies.validate ?? buildValidationEvidence;
-  const securityAnalyze = dependencies.security ?? analyzeSecurityReport;
+  const validate: (language: RuntimeLanguage, files: SourceFile[], stdin: string) => Promise<ValidationEvidence> = dependencies.validate ?? buildValidationEvidence;
+  const securityAnalyze: (files: SourceFile[], language?: LanguageId) => Promise<SecurityReport> = dependencies.security ?? analyzeSecurityReport;
 
   const originalExecution = await execute(input.language, input.files, input.stdin);
   const repaired = await repair(input);
   const evidence = await validate(input.language, repaired.repairedFiles, input.stdin);
-  const security = await securityAnalyze(repaired.repairedFiles);
+  const security = await securityAnalyze(repaired.repairedFiles, input.language as Parameters<typeof analyzeSecurityReport>[1]);
   const finalDecision = decide(evidence, security);
   const repairedExecution = (evidence as ValidationEvidence & { execution?: ExecutionResult }).execution ?? await execute(input.language, repaired.repairedFiles, input.stdin);
   const generatedTests = fileText(((evidence as any).generatedTests?.files ?? []) as SourceFile[]);
