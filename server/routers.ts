@@ -4,6 +4,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { admitLlmRequest, admitUserRequest } from "./resourceGovernance";
 import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, acquireWorkflowAdmission, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
@@ -85,6 +86,7 @@ export const appRouter = router({
       return getOwnedSessionBundle(ctx.user.id, input.sessionId);
     }),
     securityAnalyze: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), files: fileListInput })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
       const session = await getOwnedSession(ctx.user.id, input.sessionId);
       if (!session) throw new Error("Session not found");
       const report = await analyzeSecurityReport(input.files.map(file => ({ path: file.path, content: file.content })), session.language as LanguageId);
@@ -93,11 +95,13 @@ export const appRouter = router({
       return report;
     }),
     basicValidate: protectedProcedure.input(z.object({ language: basicLanguage, files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
       const result = await validateBasic(input.language, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
       console.log(JSON.stringify(createStructuredLog("INFO", "validation.basic.completed", { language: input.language, syntax: result.syntax.status, execution: result.execution.status, returnCode: result.execution.returnCode })));
       return result;
     }),
     validate: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
       const session = await getOwnedSession(ctx.user.id, input.sessionId);
       if (!session) throw new Error("Session not found");
       const evidence = await buildValidationEvidence(session.language as RuntimeLanguage, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
@@ -106,6 +110,7 @@ export const appRouter = router({
       return evidence;
     }),
     run: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
       const db = await requireDb();
       const bundle = await getOwnedSessionBundle(ctx.user.id, input.sessionId);
       if (!bundle) throw new Error("Session not found");
@@ -120,6 +125,8 @@ export const appRouter = router({
       const bundle = await getOwnedSessionBundle(ctx.user.id, input.sessionId);
       if (!bundle) throw new Error("Session not found");
       if (input.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found");
+      admitUserRequest(ctx.user.id);
+      admitLlmRequest(ctx.user.id, 4000);
       const requestKey = input.requestKey ?? createWorkflowRequestKey();
       const admission = await acquireWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, expectedVersion: input.expectedVersion });
       try {
@@ -162,6 +169,8 @@ export const appRouter = router({
     deleteRepairHistory: protectedProcedure.input(z.object({ historyId: z.number().int().positive() })).mutation(({ ctx, input }) => deleteOwnedLlmRepairHistory(ctx.user.id, input.historyId)),
     restoreRepairHistory: protectedProcedure.input(z.object({ historyId: z.number().int().positive() })).mutation(({ ctx, input }) => restoreOwnedLlmRepairHistory(ctx.user.id, input.historyId)),
     repair: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), error: z.string().min(1).max(20_000), stdin: z.string().max(20_000).default(""), model: repairModel.default(SUPPORTED_REPAIR_MODELS[0]) })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
+      admitLlmRequest(ctx.user.id, 4000);
       const db = await requireDb();
       const bundle = await getOwnedSessionBundle(ctx.user.id, input.sessionId);
       if (!bundle) throw new Error("Session not found");

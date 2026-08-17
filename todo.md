@@ -509,3 +509,14 @@
 - [x] Wire duplicate rejection and safe retry semantics into the workflow UI and procedures
 - [x] Run focused race tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified workflow concurrency checkpoint
+
+## Resource and Request Governance
+
+- [x] Audit request routing, workflow admission, LLM orchestration, execution runners, terminal limits, and operational metrics
+- [x] Define contracts for per-user rate limits, global request limits, LLM quotas, CPU, memory, process, and workflow budgets
+- [x] Add failing tests for user/global throttling, LLM request quotas, workflow budgets, CPU/memory/process ceilings, and deterministic rejection
+- [x] Implement centralized request admission and resource-budget enforcement
+- [x] Integrate governance into routers, LLM requests, workflows, runners, and terminal execution
+- [x] Add clear user-facing errors and structured operational logs for rejected or exhausted budgets
+- [x] Run focused governance tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified resource-governance checkpoint
