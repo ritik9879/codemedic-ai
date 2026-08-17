@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import {
   executionRuns,
   llmRepairHistory,
@@ -10,6 +10,7 @@ import {
   repairSessions,
   users,
   workflowRuns,
+  workflowRequests,
   type WorkflowRun,
 } from "../drizzle/schema";
 import type { ExecutionResult, RuntimeLanguage, SourceFile } from "./execution/runner";
@@ -17,6 +18,56 @@ import { ENV } from "./_core/env";
 import { assertRepairHistoryOwner, restoreRepairHistoryFiles } from "./repair/history";
 
 let _db: ReturnType<typeof drizzle> | null = null;
+
+export const WORKFLOW_CONCURRENCY_LIMIT = 3;
+
+export function createWorkflowRequestKey() {
+  return `wf_${randomBytes(24).toString("base64url")}`;
+}
+
+export type WorkflowAdmissionSnapshot = {
+  sessionId: number;
+  sessionVersion: number;
+  sessionRunning: boolean;
+  requestExists: boolean;
+  activeUserJobs: number;
+  expectedVersion: number;
+};
+
+export function assertWorkflowAdmission(snapshot: WorkflowAdmissionSnapshot): { admitted: true } {
+  if (snapshot.requestExists) throw new Error("Duplicate workflow request rejected");
+  if (snapshot.sessionRunning) throw new Error("A workflow is already running for this session");
+  if (snapshot.sessionVersion !== snapshot.expectedVersion) throw new Error("Stale workflow session version");
+  if (snapshot.activeUserJobs >= WORKFLOW_CONCURRENCY_LIMIT) throw new Error("Concurrent workflow job limit reached");
+  return { admitted: true };
+}
+
+export async function acquireWorkflowAdmission(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: { userId: number; sessionId: number; requestKey: string; expectedVersion: number }) {
+  if (!/^[A-Za-z0-9._:-]{16,128}$/.test(input.requestKey)) throw new Error("Invalid idempotency key");
+  const lockToken = randomBytes(24).toString("base64url");
+  return db.transaction(async tx => {
+    await tx.execute(sql`SELECT id FROM users WHERE id = ${input.userId} FOR UPDATE`);
+    const [sessionRows, requestRows, activeRows] = await Promise.all([
+      tx.select().from(repairSessions).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId))).limit(1),
+      tx.select().from(workflowRequests).where(eq(workflowRequests.requestKey, input.requestKey)).limit(1),
+      tx.select().from(workflowRequests).where(and(eq(workflowRequests.userId, input.userId), eq(workflowRequests.status, "RUNNING"))),
+    ]);
+    const session = sessionRows[0];
+    if (!session) throw new Error("Session not found");
+    assertWorkflowAdmission({ sessionId: input.sessionId, sessionVersion: session.workflowVersion, sessionRunning: session.status === "RUNNING" || Boolean(session.workflowLockToken), requestExists: Boolean(requestRows[0]), activeUserJobs: activeRows.length, expectedVersion: input.expectedVersion });
+    const updated = await tx.update(repairSessions).set({ status: "RUNNING", workflowLockToken: lockToken, workflowStartedAt: new Date(), workflowVersion: sql`${repairSessions.workflowVersion} + 1` }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId), ne(repairSessions.status, "RUNNING"), eq(repairSessions.workflowVersion, input.expectedVersion)));
+    if (!updated[0] || updated[0].affectedRows !== 1) throw new Error("Stale workflow session version or session lock");
+    await tx.insert(workflowRequests).values({ requestKey: input.requestKey, userId: input.userId, sessionId: input.sessionId, expectedVersion: input.expectedVersion, status: "RUNNING" });
+    return { lockToken, version: input.expectedVersion + 1 };
+  });
+}
+
+export async function releaseWorkflowAdmission(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: { userId: number; sessionId: number; requestKey: string; lockToken: string; status: "COMPLETED" | "FAILED"; reportId?: string }) {
+  await db.transaction(async tx => {
+    await tx.update(workflowRequests).set({ status: input.status, reportId: input.reportId ?? null, completedAt: new Date() }).where(and(eq(workflowRequests.requestKey, input.requestKey), eq(workflowRequests.userId, input.userId), eq(workflowRequests.sessionId, input.sessionId)));
+    await tx.update(repairSessions).set({ status: input.status === "COMPLETED" ? "COMPLETE" : "FAILED", workflowLockToken: null, workflowStartedAt: null }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId), eq(repairSessions.workflowLockToken, input.lockToken)));
+  });
+}
 
 export type WorkflowRunPersistenceInput = {
   userId: number;

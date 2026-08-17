@@ -498,3 +498,14 @@
 - [x] Update the security UI to display vulnerabilities, unsupported analysis, and parsing failures separately
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified language-aware security analysis checkpoint
+
+## Workflow Concurrency Controls
+
+- [x] Audit workflow mutation, session state, persistence transactions, and duplicate/race behavior
+- [x] Define concurrency contracts for idempotency keys, session locks, optimistic versions, job limits, and request deduplication
+- [x] Add failing tests for duplicate keys, same-session races, stale versions, concurrent-job limits, and retry behavior
+- [x] Implement transactional workflow admission with one active workflow per session
+- [x] Implement idempotent request storage, session locking, optimistic concurrency, and concurrent-job limits
+- [x] Wire duplicate rejection and safe retry semantics into the workflow UI and procedures
+- [x] Run focused race tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified workflow concurrency checkpoint

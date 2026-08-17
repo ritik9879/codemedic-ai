@@ -30,6 +30,9 @@ export const repairSessions = mysqlTable("repair_sessions", {
   status: mysqlEnum("status", ["DRAFT", "RUNNING", "COMPLETE", "FAILED"]).default("DRAFT").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  workflowVersion: int("workflowVersion").default(0).notNull(),
+  workflowLockToken: varchar("workflowLockToken", { length: 64 }),
+  workflowStartedAt: timestamp("workflowStartedAt"),
 });
 
 export const repairFiles = mysqlTable("repair_files", {
@@ -116,6 +119,20 @@ export const workflowRuns = mysqlTable("workflow_runs", {
 });
 
 export type WorkflowRun = typeof workflowRuns.$inferSelect;
+
+export const workflowRequests = mysqlTable("workflow_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  requestKey: varchar("requestKey", { length: 128 }).notNull().unique(),
+  userId: int("userId").notNull(),
+  sessionId: int("sessionId").notNull(),
+  expectedVersion: int("expectedVersion").notNull(),
+  status: mysqlEnum("status", ["RUNNING", "COMPLETED", "FAILED"]).default("RUNNING").notNull(),
+  reportId: varchar("reportId", { length: 64 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  completedAt: timestamp("completedAt"),
+});
+
+export type WorkflowRequest = typeof workflowRequests.$inferSelect;
 
 export const projects = mysqlTable("projects", {
   id: int("id").autoincrement().primaryKey(),

@@ -4,7 +4,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
+import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, acquireWorkflowAdmission, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
@@ -115,12 +115,13 @@ export const appRouter = router({
       await db.insert(executionRuns).values({ sessionId: input.sessionId, projectId: input.projectId ?? null, phase: "ORIGINAL", stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode, timedOut: result.timedOut ? 1 : 0, durationMs: result.durationMs });
       return result;
     }),
-    workflow: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), error: z.string().min(1).max(20_000), stdin: z.string().max(20_000).default(""), model: repairModel.default(SUPPORTED_REPAIR_MODELS[0]) })).mutation(async ({ ctx, input }) => {
+    workflow: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), error: z.string().min(1).max(20_000), stdin: z.string().max(20_000).default(""), model: repairModel.default(SUPPORTED_REPAIR_MODELS[0]), requestKey: z.string().regex(/^[A-Za-z0-9._:-]{16,128}$/).optional(), expectedVersion: z.number().int().nonnegative().default(0) })).mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       const bundle = await getOwnedSessionBundle(ctx.user.id, input.sessionId);
       if (!bundle) throw new Error("Session not found");
       if (input.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found");
-      await db.update(repairSessions).set({ status: "RUNNING" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));
+      const requestKey = input.requestKey ?? createWorkflowRequestKey();
+      const admission = await acquireWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, expectedVersion: input.expectedVersion });
       try {
         const result = await runIntegratedWorkflow({ language: bundle.session.language as RuntimeLanguage, files: bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), stdin: input.stdin, error: input.error, model: input.model as RepairModel });
         const persisted = await persistWorkflowRun(db, {
@@ -143,10 +144,11 @@ export const appRouter = router({
           riskReasons: result.finalReport.riskReasons,
           finalReport: result.finalReport,
         });
+        await releaseWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, lockToken: admission.lockToken, status: "COMPLETED", reportId: persisted.reportId });
         console.log(JSON.stringify(createStructuredLog("INFO", "workflow.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, reportId: persisted.reportId, decision: result.finalDecision, securityRisk: result.security.riskLevel })));
         return { ...result, reportId: persisted.reportId, workflowRun: persisted.run };
       } catch (error) {
-        await db.update(repairSessions).set({ status: "FAILED" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));
+        await releaseWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, lockToken: admission.lockToken, status: "FAILED" }).catch(() => undefined);
         throw error;
       }
     }),
