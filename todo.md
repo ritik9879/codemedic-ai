@@ -369,3 +369,13 @@
 - [x] Implement a Git-style side-by-side comparison viewer with line numbers and accessible legends
 - [x] Verify focused tests, full regression, TypeScript, production build, and live visual presentation
 - [x] Save the verified comparison-tool checkpoint
+
+## Basic Validation Engine
+
+- [x] Audit the existing validation boundary and identify IDE, compiler, terminal, and LLM no-touch files
+- [x] Add failing tests for deterministic Python AST syntax validation and clang/clang++ syntax validation
+- [x] Add failing tests for execution stdin, stdout, stderr, return code, elapsed time, and deterministic PASS/FAIL results
+- [x] Implement only basic syntax and execution validation with structured execution logs
+- [x] Display syntax and execution PASS/FAIL results without changing IDE, compiler, terminal, or LLM repair behavior
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified basic validation checkpoint

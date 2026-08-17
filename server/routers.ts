@@ -9,6 +9,7 @@ import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
 import { buildValidationEvidence } from "./validation/evidence";
+import { validateBasic } from "./validation/basic";
 import { analyzeSecurityReport } from "./security/analyzer";
 import { compareProjectVersions, createProject, createProjectVersion, deleteProject, duplicateProject, getLatestProjectRecovery, getOwnedProject, getOwnedProjectBundle, getProjectHistory, listOwnedProjects, recoverLatestProject, renameProject, restoreProjectVersion, saveProject, saveProjectRecovery, searchOwnedProjects, type ProjectFileInput } from "./project";
 import { getDashboardAnalytics } from "./operations/analyticsService";
@@ -16,6 +17,7 @@ import { createStructuredLog } from "./operations/monitoring";
 
 const language = z.enum(["python", "javascript", "typescript", "java", "cpp"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
+const basicLanguage = z.enum(["python", "c", "cpp"]);
 
 export function isSafeFilePath(path: string) { return /^[\w./-]+$/.test(path) && !path.includes(".."); }
 const fileInput = z.object({ path: z.string().min(1).max(240).refine(isSafeFilePath, "Invalid or unsafe file path"), content: z.string().max(100_000), language: z.string().optional() });
@@ -87,6 +89,11 @@ export const appRouter = router({
       console.log(JSON.stringify(createStructuredLog("INFO", "security.analysis.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, findings: report.findings.length, riskLevel: report.riskLevel })));
       if (input.projectId) { const db = await requireDb(); if (!await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); await db.insert(securityHistory).values({ projectId: input.projectId, userId: ctx.user.id, report }); }
       return report;
+    }),
+    basicValidate: protectedProcedure.input(z.object({ language: basicLanguage, files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
+      const result = await validateBasic(input.language, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
+      console.log(JSON.stringify(createStructuredLog("INFO", "validation.basic.completed", { language: input.language, syntax: result.syntax.status, execution: result.execution.status, returnCode: result.execution.returnCode })));
+      return result;
     }),
     validate: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
       const session = await getOwnedSession(ctx.user.id, input.sessionId);
