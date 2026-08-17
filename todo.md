@@ -520,3 +520,14 @@
 - [x] Add clear user-facing errors and structured operational logs for rejected or exhausted budgets
 - [x] Run focused governance tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified resource-governance checkpoint
+
+## Strict Home Panel Refactor
+
+- [x] Audit Home.tsx state, handlers, panel rendering, existing panel components, and all any casts
+- [x] Define strict shared view-model and callback types for workspace panels
+- [x] Add failing tests or type assertions for panel extraction and zero any casts in Home.tsx
+- [x] Extract IDEPanel, TerminalPanel, RepairPanel, ValidationPanel, SecurityPanel, HistoryPanel, and ReportPanel
+- [x] Replace any casts with explicit typed procedure results and props
+- [x] Preserve panel interactions, workflow actions, terminal controls, report archive, and responsive layout
+- [x] Run focused tests, full regression, strict TypeScript, production build, and visual verification
+- [x] Save the verified Home panel refactor checkpoint
