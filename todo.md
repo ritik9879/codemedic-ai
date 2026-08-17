@@ -329,3 +329,10 @@
 - [x] Run baseline benchmarks for startup, response, WebSocket latency, sustained output, and UI responsiveness
 - [x] Optimize only terminal bottlenecks without changing compiler semantics or sandbox safety limits
 - [x] Run post-optimization benchmarks, terminal regression, type/build, visual checks, and generate a performance report
+
+## Repair Center Interface Rebuild
+
+- [x] Audit existing repair UI, repair procedure, model selector, history, and comparison boundaries
+- [x] Add failing repair-interface tests for action, model selection, original/repaired code, explanation, history, and side-by-side comparison
+- [x] Implement only the Repair Center interface and repair workflow; do not implement validation or security
+- [x] Run repair-focused and full regression tests, type/build checks, visual verification, and save a checkpoint
