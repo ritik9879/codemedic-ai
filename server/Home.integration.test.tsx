@@ -72,6 +72,7 @@ describe("IDE acceptance UI", () => {
     await waitFor(() => expect(webSocketCapture.current).not.toBeNull());
     webSocketCapture.current.onopen?.();
     webSocketCapture.current.onmessage?.({ data: JSON.stringify({ type: "started" }) });
+    webSocketCapture.current.onmessage?.({ data: JSON.stringify({ type: "ready" }) });
     const input = screen.getByLabelText("Program input");
     fireEvent.change(input, { target: { value: "Rithik" } });
     fireEvent.keyDown(input, { key: "Enter", code: "Enter" });

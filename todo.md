@@ -289,3 +289,10 @@
 - [x] Trace and fix Xterm keyboard input, program-input submission, WebSocket frames, and terminal output normalization
 - [x] Add regression tests for keyboard input, newline delivery, and literal escape-free output
 - [x] Run real interactive tests, full regression, type check, build, visual verification, and save a repair checkpoint
+
+## Terminal Architecture Rebuild
+
+- [x] Inventory and freeze the terminal-only file boundary; preserve compiler and all non-terminal modules
+- [x] Write failing terminal-only tests for session readiness, queued stdin, newline delivery, stdout/stderr streaming, timeout, termination, cleanup, and UI wiring
+- [x] Delete the current terminal implementation and rebuild the terminal protocol, session manager, process adapter, frontend controller, and terminal observability from scratch
+- [x] Verify terminal-only acceptance, non-terminal regression guards, type check, production build, visual behavior, and save a checkpoint

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeTerminalInput } from "../client/src/lib/terminalInput";
+import { normalizeTerminalInput } from "../client/src/lib/terminalClient";
 
 describe("terminal input normalization", () => {
   it("converts Xterm carriage-return Enter into newline stdin", () => {
