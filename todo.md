@@ -598,3 +598,11 @@
 - [x] Remove every any cast from the frontend and resolve strict TypeScript diagnostics
 - [x] Run focused frontend tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified strictly typed frontend checkpoint
+
+## PTY Terminal Startup Regression
+
+- [x] Inspect deployed/runtime, WebSocket, PTY, and terminal logs for the reported `PTY service failed to start` error
+- [x] Add a regression test covering PTY startup failure diagnostics and successful startup
+- [x] Fix PTY startup without weakening sandbox, timeout, process, or network protections
+- [x] Verify interactive stdin/stdout/stderr, termination, restart, full regression, TypeScript, build, and visual behavior
+- [x] Save the verified PTY startup fix checkpoint

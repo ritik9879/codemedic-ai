@@ -1,6 +1,8 @@
 import { IncomingMessage, Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
 import { WebSocketServer, WebSocket, type RawData } from "ws";
 import { sdk } from "../_core/sdk";
@@ -59,13 +61,26 @@ async function waitForPtyService(port: number) {
   throw new Error("PTY service failed to start");
 }
 
+export type PtyServiceConfig = { serviceDir: string; serviceModule: "pty_service:app" };
+
+export function resolvePtyServiceConfig(runtimeDir = dirname(fileURLToPath(import.meta.url)), workingDir = process.cwd()): PtyServiceConfig {
+  const candidates = [
+    runtimeDir,
+    join(workingDir, "server", "execution"),
+    join(workingDir, "dist"),
+  ];
+  const serviceDir = candidates.find(candidate => existsSync(join(candidate, "pty_service.py")));
+  if (!serviceDir) throw new Error("PTY service module is not packaged");
+  return { serviceDir, serviceModule: "pty_service:app" };
+}
+
 async function ensurePtyService() {
   if (!ptyPortPromise) {
     ptyPortPromise = availablePort().then(async port => {
-      const executionDir = dirname(new URL(import.meta.url).pathname);
-      const pythonPath = process.env.PYTHONPATH ? `${executionDir}:${process.env.PYTHONPATH}` : executionDir;
-      ptyProcess = spawn(process.env.PYTHON_BIN ?? "python3", ["-m", "uvicorn", "pty_service:app", "--host", "127.0.0.1", "--port", String(port), "--no-access-log"], {
-        cwd: executionDir,
+      const { serviceDir, serviceModule } = resolvePtyServiceConfig();
+      const pythonPath = process.env.PYTHONPATH ? `${serviceDir}:${process.env.PYTHONPATH}` : serviceDir;
+      ptyProcess = spawn(process.env.PYTHON_BIN ?? "python3", ["-m", "uvicorn", serviceModule, "--host", "127.0.0.1", "--port", String(port), "--no-access-log"], {
+        cwd: serviceDir,
         env: { ...process.env, PYTHONPATH: pythonPath },
         stdio: ["ignore", "pipe", "pipe"],
       });
