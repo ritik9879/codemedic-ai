@@ -617,11 +617,11 @@
 
 ## Sequential Interactive Input Regression
 
-- [ ] Audit sequential prompt input handling across the client queue, WebSocket, PTY service, and timeout path
-- [ ] Add a regression test for multiple sequential Python input() prompts and equivalent C/C++ input flows
-- [ ] Fix sequential stdin delivery and prompt-state handling without weakening timeout or sandbox controls
-- [ ] Verify multiple prompts, C scanf(), C++ cin, stderr, termination, restart, full regression, TypeScript, and build
-- [ ] Save the verified sequential stdin fix checkpoint
+- [x] Audit sequential prompt input handling across the client queue, WebSocket, PTY service, and timeout path
+- [x] Add a regression test for multiple sequential Python input() prompts and equivalent C/C++ input flows
+- [x] Fix sequential stdin delivery and prompt-state handling without weakening timeout or sandbox controls
+- [x] Verify multiple prompts, C scanf(), C++ cin, stderr, termination, restart, full regression, TypeScript, and build
+- [x] Save the verified sequential stdin fix checkpoint
 
 ## Increased Interactive Execution Timeout
 
