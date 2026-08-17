@@ -310,3 +310,22 @@
 - [x] Write failing frontend tests for keyboard input, copy, paste, clear, scrollback, stop, restart, and resize
 - [x] Rebuild the Xterm frontend terminal controller and controls, adding only the PTY resize/stream-reader support required for a functional terminal resize
 - [x] Run terminal-focused and full regression tests, type/build checks, desktop/mobile visual verification, and save a checkpoint
+
+## C-Only Execution Test
+
+- [ ] Run the exact C scanf/printf program through the real compiler and PTY terminal path
+- [ ] Verify real stdin, prompt/output, stderr, compilation, clean exit, and timeout behavior
+- [ ] Generate and deliver a C-only test report without testing or modifying other modules
+
+## Exact C++-Only Execution Test
+
+- [ ] Run the exact provided C++ cin/cout program unchanged through the real compiler and PTY terminal path
+- [ ] Verify compilation, real stdin, prompt/output, stderr, clean exit, and timeout behavior
+- [ ] Generate and deliver an evidence-based C++-only test report without testing or modifying other modules
+
+## Terminal Performance Optimization and Benchmarks
+
+- [x] Define reproducible thresholds and inspect terminal startup, transport, output, and UI performance boundaries
+- [x] Run baseline benchmarks for startup, response, WebSocket latency, sustained output, and UI responsiveness
+- [x] Optimize only terminal bottlenecks without changing compiler semantics or sandbox safety limits
+- [x] Run post-optimization benchmarks, terminal regression, type/build, visual checks, and generate a performance report
