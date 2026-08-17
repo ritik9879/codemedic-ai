@@ -429,3 +429,13 @@
 - [x] Display the findings without changing validation or repair behavior
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified filesystem-network security checkpoint
+
+## Resource Abuse and Sandbox Escape Security Analysis
+
+- [x] Audit existing AST resource and sandbox rules, findings display, and IDE/compiler/terminal/LLM/validation no-touch boundaries
+- [x] Add failing tests for while True, infinite recursion, memory exhaustion, and CPU exhaustion
+- [x] Add failing tests for os.system, os.popen, subprocess.run, subprocess.call, subprocess.Popen, and shell=True
+- [x] Implement deterministic resource and sandbox findings with LOW, MEDIUM, HIGH, and CRITICAL severities
+- [x] Display the findings without changing validation or repair behavior
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified resource-sandbox security checkpoint

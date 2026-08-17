@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSecurityReport, analyzeStaticPythonSecurity, analyzeStaticFilesystemNetworkSecurity, securityRiskLevel } from "./analyzer";
+import { analyzeSecurityReport, analyzeStaticPythonSecurity, analyzeStaticFilesystemNetworkSecurity, analyzeStaticResourceSandboxSecurity, securityRiskLevel } from "./analyzer";
 
 describe("Phase 6 Security Engine", () => {
   it("detects AST, subprocess, filesystem, network, resource, dependency, and sandbox risks independently", async () => {
@@ -59,6 +59,37 @@ describe("Phase 6 Security Engine", () => {
     expect(findings.every(finding => finding.file === "unsafe.py" && finding.line > 0 && finding.severity && finding.message && finding.remediation)).toBe(true);
     expect(findings.some(finding => finding.rule === "FILESYSTEM-MUTATION" && finding.remediation.length > 0)).toBe(true);
     expect(findings.some(finding => finding.rule === "NETWORK-ACCESS" && finding.remediation.length > 0)).toBe(true);
+  });
+
+  it("detects resource abuse and sandbox escape patterns with deterministic severity", async () => {
+    const source = [
+      "while True:",
+      "    pass",
+      "def recurse():",
+      "    return recurse()",
+      "blob = [0] * 10000000",
+      "for item in range(10**12):",
+      "    pass",
+      "os.system(\"ls\")",
+      "os.popen(\"ls\")",
+      "subprocess.run([\"ls\"])",
+      "subprocess.call([\"ls\"])",
+      "subprocess.Popen([\"ls\"])",
+      "subprocess.run([\"ls\"], shell=True)",
+    ].join("\n");
+    const findings = await analyzeStaticResourceSandboxSecurity({ path: "unsafe.py", content: source });
+    const byRule = new Map(findings.map(finding => [finding.rule, finding]));
+    expect(byRule.get("INFINITE-LOOP")?.severity).toBe("HIGH");
+    expect(byRule.get("RECURSION-RISK")?.severity).toBe("MEDIUM");
+    expect(byRule.get("MEMORY-EXHAUSTION")?.severity).toBe("HIGH");
+    expect(byRule.get("CPU-EXHAUSTION")?.severity).toBe("HIGH");
+    expect(byRule.get("SHELL-COMMAND")?.severity).toBe("CRITICAL");
+    expect(byRule.get("SANDBOX-ESCAPE")?.severity).toBe("CRITICAL");
+    expect(byRule.get("SUBPROCESS-RUN")?.severity).toBe("HIGH");
+    expect(byRule.get("SUBPROCESS-CALL")?.severity).toBe("HIGH");
+    expect(byRule.get("SUBPROCESS-POPEN")?.severity).toBe("CRITICAL");
+    expect(byRule.get("SHELL-TRUE")?.severity).toBe("CRITICAL");
+    expect(findings.every(finding => finding.line > 0 && finding.message && finding.remediation)).toBe(true);
   });
 
   it("detects shell flags, HTTP clients, memory and CPU abuse, and unused dependencies", async () => {

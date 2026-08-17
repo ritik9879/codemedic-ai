@@ -137,6 +137,27 @@ export async function analyzeStaticFilesystemNetworkSecurity(file: { path: strin
   }
 }
 
+const resourceSandboxRules = new Set(["INFINITE-LOOP", "RECURSION-RISK", "MEMORY-EXHAUSTION", "CPU-EXHAUSTION", "SHELL-COMMAND", "SANDBOX-ESCAPE", "SUBPROCESS-RUN", "SUBPROCESS-CALL", "SUBPROCESS-POPEN", "SHELL-TRUE"]);
+
+export async function analyzeStaticResourceSandboxSecurity(file: { path: string; content: string }): Promise<SecurityFinding[]> {
+  try {
+    const parsed = await execFileAsync("python3", ["-c", astScript, file.content], { timeout: 5000, maxBuffer: 500_000 });
+    const data = JSON.parse(parsed.stdout) as { calls: Array<{ name: string; line: number; shellTrue?: boolean }>; loops: Array<{ line: number }>; recursive: Array<{ name: string; line: number }>; resource: Array<{ kind: string; line: number }> };
+    const findings: SecurityFinding[] = [];
+    addCallFindings(file, data.calls, findings);
+    for (const loop of data.loops) findings.push(finding("INFINITE-LOOP", "HIGH", "RESOURCE", file.path, loop.line, file.content, "An unconditional while True loop can exhaust CPU or prevent completion.", "Add a bounded termination condition or an iteration budget."));
+    for (const item of data.recursive) findings.push(finding("RECURSION-RISK", "MEDIUM", "RESOURCE", file.path, item.line, file.content, `Function ${item.name} calls itself without a statically provable termination guard.`, "Add a validated base case and enforce a recursion or input-depth limit."));
+    for (const item of data.resource) findings.push(finding(item.kind === "memory" ? "MEMORY-EXHAUSTION" : "CPU-EXHAUSTION", "HIGH", "RESOURCE", file.path, item.line, file.content, item.kind === "memory" ? "Large repeated allocation can exhaust process memory." : "An extremely large iteration bound can exhaust CPU time.", item.kind === "memory" ? "Bound allocation size and enforce a memory budget." : "Bound iteration counts and enforce a CPU budget."));
+    for (const call of data.calls.filter(item => item.shellTrue)) findings.push(finding("SHELL-TRUE", "CRITICAL", "SANDBOX", file.path, call.line, file.content, "shell=True delegates command parsing to a shell and can enable injection or sandbox escape.", "Set shell=False and pass a fixed argument array."));
+    const escapeCall = data.calls.find(item => ["os.system", "os.popen", "subprocess.Popen"].includes(item.name));
+    if (escapeCall) findings.push(finding("SANDBOX-ESCAPE", "CRITICAL", "SANDBOX", file.path, escapeCall.line, file.content, "The candidate creates a shell-backed or unrestricted process boundary.", "Remove the escape primitive and rely on the platform sandbox for execution."));
+    return findings.filter(item => resourceSandboxRules.has(item.rule));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "AST parsing failed.";
+    return [finding("AST-PARSE-FAIL", "CRITICAL", "AST", file.path, 1, file.content, `The source could not be parsed by the Python AST parser: ${message.slice(0, 200)}`, "Fix syntax before resource and sandbox analysis can be considered complete.")];
+  }
+}
+
 export function securityRiskLevel(score: number): SecurityReport["riskLevel"] {
   if (score <= 40) return "CRITICAL";
   if (score <= 60) return "HIGH";
