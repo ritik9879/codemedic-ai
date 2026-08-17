@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRepairHistoryRecord, assertRepairHistoryOwner } from "./repair/history";
+import { createRepairHistoryRecord, assertRepairHistoryOwner, restoreRepairHistoryFiles } from "./repair/history";
 
 describe("Phase 4 repair history", () => {
   it("stores original code, repaired code, model, explanation, diff, and timestamp", () => {
@@ -20,6 +20,17 @@ describe("Phase 4 repair history", () => {
     expect(record.explanation).toBe("Updated the literal.");
     expect(record.diff).toContain("+print(2)");
     expect(record.createdAt).toBeInstanceOf(Date);
+  });
+
+  it("maps repaired history files into the workspace restore payload", () => {
+    const restored = restoreRepairHistoryFiles({
+      repairedFiles: [{ path: "main.py", content: "print(2)" }, { path: "util.py", content: "VALUE = 2" }],
+      language: "python",
+    });
+    expect(restored).toEqual([
+      { path: "main.py", content: "print(2)", language: "python", isActive: 1 },
+      { path: "util.py", content: "VALUE = 2", language: "python", isActive: 0 },
+    ]);
   });
 
   it("rejects history access when the session owner differs from the authenticated user", () => {

@@ -10,6 +10,7 @@ import {
   users,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { assertRepairHistoryOwner, restoreRepairHistoryFiles } from "./repair/history";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -94,6 +95,29 @@ export async function getOwnedLlmRepairHistory(userId: number, historyId: number
   if (!db) return undefined;
   const rows = await db.select().from(llmRepairHistory).where(and(eq(llmRepairHistory.id, historyId), eq(llmRepairHistory.userId, userId))).limit(1);
   return rows[0];
+}
+
+export async function deleteOwnedLlmRepairHistory(userId: number, historyId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is unavailable");
+  const history = await getOwnedLlmRepairHistory(userId, historyId);
+  assertRepairHistoryOwner(history, userId);
+  await db.delete(llmRepairHistory).where(and(eq(llmRepairHistory.id, historyId), eq(llmRepairHistory.userId, userId)));
+  return { deleted: true, historyId };
+}
+
+export async function restoreOwnedLlmRepairHistory(userId: number, historyId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is unavailable");
+  const history = await getOwnedLlmRepairHistory(userId, historyId);
+  assertRepairHistoryOwner(history, userId);
+  const session = await getOwnedSession(userId, history.sessionId);
+  if (!session) throw new Error("Repair session not found");
+  const repairedFiles = restoreRepairHistoryFiles({ repairedFiles: history.repairedFiles as Array<{ path: string; content: string }>, language: session.language });
+  await db.delete(repairFiles).where(eq(repairFiles.sessionId, session.id));
+  await db.insert(repairFiles).values(repairedFiles.map(file => ({ sessionId: session.id, path: file.path, content: file.content, language: file.language, isActive: file.isActive })));
+  await db.update(repairSessions).set({ status: "COMPLETE" }).where(and(eq(repairSessions.id, session.id), eq(repairSessions.userId, userId)));
+  return { history, session, files: repairedFiles };
 }
 
 export { executionRuns, llmRepairHistory, repairFiles, repairResults, repairSessions };

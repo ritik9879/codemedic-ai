@@ -4,7 +4,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, listOwnedLlmRepairHistory, listOwnedSessions, llmRepairHistory, repairFiles, repairResults, repairSessions, executionRuns } from "./db";
+import { deleteOwnedLlmRepairHistory, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, listOwnedLlmRepairHistory, listOwnedSessions, llmRepairHistory, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
@@ -109,6 +109,8 @@ export const appRouter = router({
     repairModels: protectedProcedure.query(() => SUPPORTED_REPAIR_MODELS),
     listRepairHistory: protectedProcedure.query(({ ctx }) => listOwnedLlmRepairHistory(ctx.user.id)),
     getRepairHistory: protectedProcedure.input(z.object({ historyId: z.number().int().positive() })).query(({ ctx, input }) => getOwnedLlmRepairHistory(ctx.user.id, input.historyId)),
+    deleteRepairHistory: protectedProcedure.input(z.object({ historyId: z.number().int().positive() })).mutation(({ ctx, input }) => deleteOwnedLlmRepairHistory(ctx.user.id, input.historyId)),
+    restoreRepairHistory: protectedProcedure.input(z.object({ historyId: z.number().int().positive() })).mutation(({ ctx, input }) => restoreOwnedLlmRepairHistory(ctx.user.id, input.historyId)),
     repair: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), error: z.string().min(1).max(20_000), stdin: z.string().max(20_000).default(""), model: repairModel.default(SUPPORTED_REPAIR_MODELS[0]) })).mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       const bundle = await getOwnedSessionBundle(ctx.user.id, input.sessionId);

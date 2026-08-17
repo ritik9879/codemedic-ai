@@ -343,3 +343,21 @@
 - [x] Add failing tests for OpenAI, Llama, DeepSeek, and Qwen model selection, retries, timeouts, errors, and fallback
 - [x] Implement dynamic model switching, bounded retry, request timeout, error handling, and model fallback without changing validation or security
 - [x] Run focused and full regression tests, type/build checks, generate the LLM test report, and save a checkpoint
+
+## Persistent Repair History
+
+- [ ] Audit repair history schema, helpers, router procedures, UI, and ownership boundaries
+- [ ] Add failing tests for history persistence, authenticated view, delete, restore, and cross-user protection
+- [ ] Implement persistent history deletion and restoration plus Repair Center actions without changing validation or security
+- [ ] Run history-focused and full regression tests, schema/build checks, visual verification, and save a checkpoint
+
+## Persistent Repair History Completion
+
+- [x] Add authenticated user-scoped delete and restore database helpers
+- [x] Expose delete and restore repair history tRPC mutations
+- [x] Add Repair Center View, Restore, and Delete controls
+- [x] Wire restore to replace the current workspace with the saved repair
+- [x] Add focused component and persistence regression coverage
+- [x] Run the full 103-test regression suite, type check, and production build
+- [x] Complete live visual verification of the Repair Center history actions
+- [x] Save the verified persistent repair history checkpoint

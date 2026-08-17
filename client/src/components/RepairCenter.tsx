@@ -1,5 +1,5 @@
 import React from "react";
-import { Sparkles, Clock3, ArrowUpRight } from "lucide-react";
+import { Sparkles, Clock3, ArrowUpRight, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,9 +16,11 @@ type RepairCenterProps = {
   onErrorChange: (error: string) => void;
   onRepair: () => void;
   onOpenHistory: (id: number) => void;
+  onDeleteHistory?: (id: number) => void;
+  onRestoreHistory?: (id: number) => void;
 };
 
-export function RepairCenter({ models, selectedModel, error, histories, isRepairing, onModelChange, onErrorChange, onRepair, onOpenHistory }: RepairCenterProps) {
+export function RepairCenter({ models, selectedModel, error, histories, isRepairing, onModelChange, onErrorChange, onRepair, onOpenHistory, onDeleteHistory, onRestoreHistory }: RepairCenterProps) {
   return <aside className="repair-center" aria-label="Repair Center">
     <div className="repair-center-heading">
       <div><div className="section-label">PHASE 4 · LLM REPAIR</div><h2>Repair Center</h2><p>Turn a runtime error into a focused repair proposal. The model returns code and reasoning; you decide what to apply.</p></div>
@@ -36,7 +38,15 @@ export function RepairCenter({ models, selectedModel, error, histories, isRepair
     </div>
     <div className="repair-center-history">
       <div className="repair-center-history-heading"><div className="section-label">REPAIR HISTORY</div><span>{histories.length} saved</span></div>
-      {histories.length ? histories.slice(0, 5).map(item => <button key={item.id} className="repair-history-item" aria-label={`Open repair history ${item.model}`} onClick={() => onOpenHistory(item.id)}><span className="repair-history-icon"><Clock3 size={13} /></span><span className="repair-history-copy"><strong>{item.model}</strong><small>{new Date(item.createdAt).toLocaleString()}</small></span><ArrowUpRight size={13} /></button>) : <div className="repair-history-empty">No repair proposals yet. Your generated repairs will appear here.</div>}
+      {histories.length ? histories.slice(0, 12).map(item => <div key={item.id} className="repair-history-item">
+        <button className="repair-history-open" aria-label={`Open repair history ${item.model}`} onClick={() => onOpenHistory(item.id)}>
+          <span className="repair-history-icon"><Clock3 size={13} /></span><span className="repair-history-copy"><strong>{item.model}</strong><small>{new Date(item.createdAt).toLocaleString()}</small></span><ArrowUpRight size={13} />
+        </button>
+        <div className="repair-history-actions">
+          <button type="button" className="repair-history-action" aria-label={`Restore repair history ${item.id}`} onClick={() => onRestoreHistory?.(item.id)}><RotateCcw size={13} /><span>Restore</span></button>
+          <button type="button" className="repair-history-action danger" aria-label={`Delete repair history ${item.id}`} onClick={() => onDeleteHistory?.(item.id)}><Trash2 size={13} /><span>Delete</span></button>
+        </div>
+      </div>) : <div className="repair-history-empty">No repair proposals yet. Your generated repairs will appear here.</div>}
     </div>
   </aside>;
 }

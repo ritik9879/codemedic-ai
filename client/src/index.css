@@ -133,3 +133,12 @@ button { cursor: pointer; }
 .repair-history-copy small { margin-top: 3px; color: #738093; font-size: 9px; }
 .repair-history-empty { padding: 12px 0; color: #718092; font-size: 11px; line-height: 1.5; }
 @media (max-width: 1050px) { .repair-center { display: none; } }
+
+.repair-history-open { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.repair-history-open > svg { flex: 0 0 auto; color: #738093; }
+.repair-history-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.repair-history-action { display: inline-flex; align-items: center; gap: 4px; padding: 4px 5px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #8491a2; font-size: 9px; }
+.repair-history-action:hover, .repair-history-action:focus-visible { border-color: #405548; background: #1c2c24; color: #b9e9c9; outline: none; }
+.repair-history-action.danger:hover, .repair-history-action.danger:focus-visible { border-color: #693b42; background: #321e23; color: #f4a3a3; }
+@media (max-width: 1180px) { .repair-history-action span { display: none; } .repair-history-action { padding: 5px; } }
+@media (max-width: 1050px) { .repair-history-action span { display: inline; } }

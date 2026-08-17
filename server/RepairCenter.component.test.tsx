@@ -23,8 +23,14 @@ describe("RepairCenter", () => {
 
   it("exposes repair history as selectable entries", () => {
     const onOpenHistory = vi.fn();
-    render(<RepairCenter models={models} selectedModel={models[0]} error="" histories={[{ id: 7, model: models[1], createdAt: new Date("2026-08-17T00:00:00Z") }]} isRepairing={false} onModelChange={vi.fn()} onErrorChange={vi.fn()} onRepair={vi.fn()} onOpenHistory={onOpenHistory} />);
-    fireEvent.click(screen.getByRole("button", { name: /llama-3\.3-70b-versatile/i }));
+    const onDeleteHistory = vi.fn();
+    const onRestoreHistory = vi.fn();
+    render(<RepairCenter models={models} selectedModel={models[0]} error="" histories={[{ id: 7, model: models[1], createdAt: new Date("2026-08-17T00:00:00Z") }]} isRepairing={false} onModelChange={vi.fn()} onErrorChange={vi.fn()} onRepair={vi.fn()} onOpenHistory={onOpenHistory} onDeleteHistory={onDeleteHistory} onRestoreHistory={onRestoreHistory} />);
+    fireEvent.click(screen.getByRole("button", { name: /Open repair history llama-3\.3-70b-versatile/i }));
     expect(onOpenHistory).toHaveBeenCalledWith(7);
+    fireEvent.click(screen.getByRole("button", { name: /Restore repair history 7/i }));
+    expect(onRestoreHistory).toHaveBeenCalledWith(7);
+    fireEvent.click(screen.getByRole("button", { name: /Delete repair history 7/i }));
+    expect(onDeleteHistory).toHaveBeenCalledWith(7);
   });
 });
