@@ -6,7 +6,8 @@ import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { createFile, deleteFile as deleteIdeFile, editorOptions, languageForPath, nextFilePath, openFile, renameFile as renameIdeFile, saveFile, setFileLanguage, type IdeFile } from "@/lib/ideModel";
-import { compareProjectVersions, exportProject, importProject, isSafeProjectPath } from "@/lib/projectModel";
+import { exportProject, importProject, isSafeProjectPath } from "@/lib/projectModel";
+import { CodeComparison } from "@/components/CodeComparison";
 import { loadWorkspace, saveWorkspace } from "@/lib/workspaceStorage";
 import { createTerminalInputQueue } from "@/lib/terminalClient";
 import { createTerminalOutputBatcher } from "@/lib/terminalOutputBuffer";
@@ -26,16 +27,7 @@ function verdictClass(verdict?: Verdict | null) { return verdict === "PASS" ? "v
 const WORKSPACE_STORAGE_KEY = "codemedic.ide.workspace.v1";
 
 export function VersionComparisonPanel({ before, after }: { before: { path: string; content: string }; after: { path: string; content: string } }) {
-  const comparison = compareProjectVersions({ projectName: "before", files: [{ ...before, language: "text" }], activePath: before.path }, { projectName: "after", files: [{ ...after, language: "text" }], activePath: after.path });
-  const fileComparison = comparison.files[0];
-  const changes: Array<{ type: "ADDED" | "REMOVED" | "MODIFIED"; line: number; text: string }> = fileComparison?.changedLines ?? [];
-  const renderLines = (content: string, side: "before" | "after") => content.split(/\r?\n/).map((text, index) => {
-    const removed = changes.some(change => change.type === "REMOVED" && change.text === text && side === "before");
-    const added = changes.some(change => change.type === "ADDED" && change.text === text && side === "after");
-    const status = removed ? "REMOVED" : added ? "ADDED" : fileComparison?.status === "MODIFIED" && changes.length ? "MODIFIED" : "UNCHANGED";
-    return <div className={`version-line version-${status.toLowerCase()}`} key={`${side}-${index}-${text}`}><span className="version-line-number">{index + 1}</span><strong>{status}</strong><code>{text || " "}</code></div>;
-  });
-  return <div className="version-comparison"><section><div className="result-section-heading">OLD VERSION · {before.path}</div>{renderLines(before.content, "before")}</section><section><div className="result-section-heading">NEW VERSION · {after.path}</div>{renderLines(after.content, "after")}</section></div>;
+  return <CodeComparison before={before} after={after} />;
 }
 
 export default function Home() {

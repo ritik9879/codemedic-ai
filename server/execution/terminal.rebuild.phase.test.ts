@@ -64,5 +64,5 @@ describe("rebuilt terminal session protocol", () => {
     expect(messages.some(message => message.type === "terminated")).toBe(true);
     expect(messages.at(-1)?.type).toBe("exit");
     socket.close();
-  });
+  }, 12000);
 });

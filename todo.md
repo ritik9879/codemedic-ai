@@ -361,3 +361,11 @@
 - [x] Run the full 103-test regression suite, type check, and production build
 - [x] Complete live visual verification of the Repair Center history actions
 - [x] Save the verified persistent repair history checkpoint
+
+## Professional Code Comparison Tool
+
+- [x] Audit the current original-versus-repaired comparison component and diff logic
+- [x] Add failing tests for added, deleted, and modified line classification and rendering
+- [x] Implement a Git-style side-by-side comparison viewer with line numbers and accessible legends
+- [x] Verify focused tests, full regression, TypeScript, production build, and live visual presentation
+- [x] Save the verified comparison-tool checkpoint
