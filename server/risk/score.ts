@@ -5,7 +5,7 @@ export type ValidationSummary = { syntaxOk: boolean; executionOk: boolean; tests
 export type RiskDecision = { score: number; verdict: Verdict; recommendations: string[] };
 
 export function calculateRisk(validation: ValidationSummary, findings: SecurityFinding[]): RiskDecision {
-  const securityPenalty = findings.reduce((sum, item) => sum + ({ LOW: 2, MEDIUM: 8, HIGH: 16, CRITICAL: 30 }[item.severity]), 0);
+  const securityPenalty = findings.reduce((sum, item) => sum + ({ INFO: 0, LOW: 2, MEDIUM: 8, HIGH: 16, CRITICAL: 30 }[item.severity] ?? 0), 0);
   const base = (validation.syntaxOk ? 10 : 0) + (validation.executionOk ? 25 : 0) + (validation.testsOk ? 20 : 0) + (validation.complete ? 25 : 0) + (validation.timedOut ? 0 : 10);
   const score = Math.max(0, Math.min(100, base - securityPenalty));
   const recommendations: string[] = [];

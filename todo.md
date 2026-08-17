@@ -487,3 +487,14 @@
 - [x] Wire the capability matrix into the workspace UI with clear status labels and explanations
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified language capability matrix checkpoint
+
+## Language-Aware Security Analysis
+
+- [x] Audit security parser dependencies, analyzer contracts, router/workflow propagation, persistence, and UI status assumptions
+- [x] Add failing tests for Python ast, C clang AST, C++ clang++ AST, JavaScript Esprima, and TypeScript Compiler API parsing
+- [x] Add failing tests separating VULNERABILITY, ANALYSIS_UNAVAILABLE, and PARSING_FAILURE without critical severity for unavailable parsing
+- [x] Implement language-specific security parsing and normalized findings across all five languages
+- [x] Propagate analysis status and category through security procedures, integrated workflow reports, evidence, and saved reports
+- [x] Update the security UI to display vulnerabilities, unsupported analysis, and parsing failures separately
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified language-aware security analysis checkpoint

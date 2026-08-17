@@ -51,7 +51,7 @@ export const LANGUAGE_CAPABILITIES: Record<LanguageId, LanguageCapability> = {
       testGeneration: partial("The execution and test evidence contracts are available, but automatic C test synthesis is not enabled."),
       coverage: partial("C execution is supported; language-specific coverage instrumentation is not enabled."),
       mutation: unavailable("No deterministic C mutation executor is configured."),
-      security: partial("Generic source security checks are available; Python AST-specific rules do not apply to C."),
+      security: supported("clang emits a C AST for security rules covering process, filesystem, network, resource, and sandbox patterns."),
     },
   },
   cpp: {
@@ -64,7 +64,7 @@ export const LANGUAGE_CAPABILITIES: Record<LanguageId, LanguageCapability> = {
       testGeneration: partial("The execution and test evidence contracts are available, but automatic C++ test synthesis is not enabled."),
       coverage: partial("C++ execution is supported; language-specific coverage instrumentation is not enabled."),
       mutation: unavailable("No deterministic C++ mutation executor is configured."),
-      security: partial("Generic source security checks are available; Python AST-specific rules do not apply to C++."),
+      security: supported("clang++ emits a C++ AST for security rules covering process, filesystem, network, resource, and sandbox patterns."),
     },
   },
   javascript: {
@@ -77,7 +77,7 @@ export const LANGUAGE_CAPABILITIES: Record<LanguageId, LanguageCapability> = {
       testGeneration: partial("JavaScript execution is available, but automatic test synthesis is not enabled."),
       coverage: partial("JavaScript execution is available; a production coverage instrumenter is not configured."),
       mutation: unavailable("No deterministic JavaScript mutation executor is configured."),
-      security: partial("Generic source security checks are available; Python AST-specific rules do not apply to JavaScript."),
+      security: supported("Esprima parses JavaScript for security rules covering dynamic evaluation and executable boundaries."),
     },
   },
   typescript: {
@@ -90,7 +90,7 @@ export const LANGUAGE_CAPABILITIES: Record<LanguageId, LanguageCapability> = {
       testGeneration: partial("TypeScript execution is available, but automatic test synthesis is not enabled."),
       coverage: partial("TypeScript execution is available; source-map-aware coverage instrumentation is not configured."),
       mutation: unavailable("No deterministic TypeScript mutation executor is configured."),
-      security: partial("Generic source security checks are available; Python AST-specific rules do not apply to TypeScript."),
+      security: supported("The TypeScript Compiler API parses TypeScript for dynamic-evaluation and executable-boundary security rules."),
     },
   },
 };

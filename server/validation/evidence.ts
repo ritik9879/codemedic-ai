@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { runProgram, type ExecutionResult, type RuntimeLanguage, type SourceFile } from "../execution/runner";
 import { transformSync } from "esbuild";
-import { analyzeSecurity, type SecurityFinding } from "../security/analyzer";
+import { analyzeSecurityReport, type SecurityFinding, type SecurityAnalysisStatus, type SecurityParser } from "../security/analyzer";
 
 const execFileAsync = promisify(execFile);
 
@@ -53,6 +53,9 @@ export type ValidationEvidence = {
   execution: { status: EvidenceStatus; stdout: string; stderr: string; exitCode: number | null; durationMs: number; report: string };
   generatedTests: GeneratedTestsEvidence;
   securityFindings: SecurityFinding[];
+  securityAnalysisStatus: SecurityAnalysisStatus;
+  securityParser: SecurityParser;
+  securityAnalysisDetail: string;
   testSanitization: SanitizationEvidence;
   testExecution: TestExecutionEvidence;
   coverage: CoverageEvidence;
@@ -268,7 +271,8 @@ export async function buildValidationEvidence(language: RuntimeLanguage, files: 
   const testSanitization = sanitizeGeneratedTests(generatedTests.files[0]?.content ?? "");
   const testExecution = generatedTests.count ? await executeGeneratedTests(language, files, generatedTests, execution) : { status: "NOT_CONFIGURED" as const, count: 0, passed: 0, failed: 0, output: "No candidate-derived test oracle was available; validation failed closed.", logs: "Generated test execution was not claimed without an inferred expected behavior." };
   const coverage = await collectCoverage(language, files, stdin);
-  const securityFindings = analyzeSecurity(files.map(file => ({ path: file.path, content: file.content })));
+  const securityReport = await analyzeSecurityReport(files.map(file => ({ path: file.path, content: file.content })), language as Parameters<typeof analyzeSecurityReport>[1]);
+  const securityFindings = securityReport.findings;
   const mutation = await mutationEvidence(language, files, stdin, execution);
   const differential: DifferentialEvidence = mutation.total > 0 ? { status: mutation.killed > 0 ? "PASS" : "FAIL", compared: mutation.total, differences: mutation.killed, report: `${mutation.killed} behavioral differences observed between the baseline and mutated executions.` } : { status: "NOT_CONFIGURED", compared: 0, differences: 0, report: "No applicable mutation was available for differential comparison." };
   const stability = executionStatus === "PASS" && !execution.timedOut ? { status: "PASS" as const, report: "The sandboxed execution completed within the configured timeout." } : { status: "FAIL" as const, report: "The candidate did not complete with stable exit behavior." };
@@ -294,5 +298,5 @@ export async function buildValidationEvidence(language: RuntimeLanguage, files: 
     `Validation Score: ${score}/100.`,
     `Final Decision: ${decision}.`,
   ].join("\\n");
-  return { syntax, execution: { status: executionStatus, stdout: execution.stdout, stderr: execution.stderr, exitCode: execution.exitCode, durationMs: execution.durationMs, report: executionStatus === "PASS" ? "Sandbox execution completed successfully." : "Sandbox execution did not complete successfully." }, generatedTests, securityFindings, testSanitization, testExecution, coverage, mutation, differential, stability, reliabilityScore: score, validationScore: score, decision, finalDecision: decision, validationReport, decisionReasons };
+  return { syntax, execution: { status: executionStatus, stdout: execution.stdout, stderr: execution.stderr, exitCode: execution.exitCode, durationMs: execution.durationMs, report: executionStatus === "PASS" ? "Sandbox execution completed successfully." : "Sandbox execution did not complete successfully." }, generatedTests, securityFindings, securityAnalysisStatus: securityReport.analysisStatus, securityParser: securityReport.parser, securityAnalysisDetail: securityReport.analysisStatusDetail, testSanitization, testExecution, coverage, mutation, differential, stability, reliabilityScore: score, validationScore: score, decision, finalDecision: decision, validationReport, decisionReasons };
 }

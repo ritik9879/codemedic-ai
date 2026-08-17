@@ -38,10 +38,10 @@ describe("language capability matrix", () => {
     expect(isCapabilityFailure("NOT_SUPPORTED")).toBe(false);
   });
 
-  it("does not convert partial security analysis into an unsupported failure", async () => {
+  it("does not convert supported security analysis into an unsupported failure", async () => {
     const report = await analyzeSecurityReport([{ path: "main.js", content: "console.log(eval('1 + 1'));" }], "javascript");
-    expect(report.analysisStatus).toBe("PARTIALLY_SUPPORTED");
-    expect(report.findings.some(finding => finding.rule === "PY-EVAL")).toBe(true);
+    expect(report.analysisStatus).toBe("SUPPORTED");
+    expect(report.findings.some(finding => finding.rule === "JS-EVAL")).toBe(true);
   });
 
   it("marks unavailable advanced analysis explicitly instead of failing it", async () => {
