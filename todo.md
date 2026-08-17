@@ -553,3 +553,14 @@
 - [x] Integrate report archive, version metadata, hash verification, comparison, and export actions in the UI
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified professional audit-report checkpoint
+
+## Concurrency Protection and Workflow Job Lifecycle
+
+- [x] Audit existing session locks, idempotency ledger, optimistic versions, admission limits, and workflow lifecycle
+- [x] Define concurrency contracts for one workflow per session, duplicate rejection, queue ordering, retries, and job statuses
+- [x] Add failing tests for lock races, duplicate requests, idempotency replay, stale versions, queue behavior, status transitions, and failure cleanup
+- [x] Implement durable queue admission and job status tracking with transactional state changes
+- [x] Enforce session locking, request deduplication, idempotency keys, and optimistic locking in the workflow procedure
+- [x] Integrate job status retrieval and concurrency feedback in the UI
+- [x] Run focused race tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified concurrency-protection checkpoint

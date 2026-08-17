@@ -5,7 +5,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { admitLlmRequest, admitUserRequest } from "./resourceGovernance";
-import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, persistDurableWorkflowRun, listOwnedWorkflowReportHistory, exportOwnedWorkflowReport, acquireWorkflowAdmission, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
+import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, persistDurableWorkflowRun, listOwnedWorkflowReportHistory, exportOwnedWorkflowReport, acquireWorkflowAdmission, waitForWorkflowStart, getOwnedWorkflowJob, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
@@ -130,6 +130,7 @@ export const appRouter = router({
       const requestKey = input.requestKey ?? createWorkflowRequestKey();
       const admission = await acquireWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, expectedVersion: input.expectedVersion });
       try {
+        await waitForWorkflowStart(db, { userId: ctx.user.id, requestKey });
         const result = await runIntegratedWorkflow({ language: bundle.session.language as RuntimeLanguage, files: bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), stdin: input.stdin, error: input.error, model: input.model as RepairModel });
         const persisted = await persistDurableWorkflowRun(db, {
           userId: ctx.user.id,
@@ -158,13 +159,14 @@ export const appRouter = router({
         console.log(JSON.stringify(createStructuredLog("INFO", "workflow.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, reportId: persisted.reportId, decision: result.finalDecision, securityRisk: result.security.riskLevel })));
         return { ...result, reportId: persisted.reportId, reportVersion: persisted.run?.reportVersion ?? 1, reportHash: persisted.run?.reportHash, workflowRun: persisted.run };
       } catch (error) {
-        await releaseWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, lockToken: admission.lockToken, status: "FAILED" }).catch(() => undefined);
+        await releaseWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, lockToken: admission.lockToken, status: "FAILED", errorMessage: error instanceof Error ? error.message : "Workflow failed" }).catch(() => undefined);
         throw error;
       }
     }),
     repairModels: protectedProcedure.query(() => SUPPORTED_REPAIR_MODELS),
     listRepairHistory: protectedProcedure.query(({ ctx }) => listOwnedLlmRepairHistory(ctx.user.id)),
     listWorkflowRuns: protectedProcedure.query(async ({ ctx }) => listOwnedWorkflowRuns(await requireDb(), ctx.user.id)),
+    getWorkflowJobStatus: protectedProcedure.input(z.object({ requestKey: z.string().regex(/^[A-Za-z0-9._:-]{16,128}$/) })).query(async ({ ctx, input }) => getOwnedWorkflowJob(await requireDb(), ctx.user.id, input.requestKey)),
     getWorkflowRun: protectedProcedure.input(z.object({ reportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64) })).query(async ({ ctx, input }) => getOwnedWorkflowRun(await requireDb(), ctx.user.id, input.reportId)),
     compareWorkflowRuns: protectedProcedure.input(z.object({ beforeReportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64), afterReportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64) })).query(async ({ ctx, input }) => compareOwnedWorkflowRuns(await requireDb(), ctx.user.id, input.beforeReportId, input.afterReportId)),
     exportWorkflowRun: protectedProcedure.input(z.object({ reportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64) })).query(async ({ ctx, input }) => exportOwnedWorkflowRun(await requireDb(), ctx.user.id, input.reportId)),

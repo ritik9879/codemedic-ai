@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createHash } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import {
   executionRuns,
   llmRepairHistory,
@@ -37,12 +37,37 @@ export type WorkflowAdmissionSnapshot = {
   expectedVersion: number;
 };
 
+export type WorkflowJobStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+
+const WORKFLOW_STATUS_TRANSITIONS: Record<WorkflowJobStatus, readonly WorkflowJobStatus[]> = {
+  QUEUED: ["RUNNING", "FAILED"],
+  RUNNING: ["COMPLETED", "FAILED"],
+  COMPLETED: [],
+  FAILED: [],
+};
+
+export function calculateWorkflowQueuePosition(activeJobs: number, concurrencyLimit = WORKFLOW_CONCURRENCY_LIMIT): number {
+  if (!Number.isInteger(activeJobs) || activeJobs < 0) throw new Error("Active job count must be a non-negative integer");
+  if (!Number.isInteger(concurrencyLimit) || concurrencyLimit < 1) throw new Error("Concurrency limit must be positive");
+  return activeJobs < concurrencyLimit ? 1 : activeJobs + 1;
+}
+
+export function assertWorkflowStatusTransition(from: WorkflowJobStatus, to: WorkflowJobStatus): true {
+  if (!WORKFLOW_STATUS_TRANSITIONS[from]?.includes(to)) throw new Error(`Invalid workflow status transition: ${from} -> ${to}`);
+  return true;
+}
+
 export function assertWorkflowAdmission(snapshot: WorkflowAdmissionSnapshot): { admitted: true } {
   if (snapshot.requestExists) throw new Error("Duplicate workflow request rejected");
   if (snapshot.sessionRunning) throw new Error("A workflow is already running for this session");
   if (snapshot.sessionVersion !== snapshot.expectedVersion) throw new Error("Stale workflow session version");
   if (snapshot.activeUserJobs >= WORKFLOW_CONCURRENCY_LIMIT) throw new Error("Concurrent workflow job limit reached");
   return { admitted: true };
+}
+
+export async function getOwnedWorkflowJob(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, requestKey: string) {
+  const rows = await db.select().from(workflowRequests).where(and(eq(workflowRequests.requestKey, requestKey), eq(workflowRequests.userId, userId))).limit(1);
+  return rows[0];
 }
 
 export async function acquireWorkflowAdmission(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: { userId: number; sessionId: number; requestKey: string; expectedVersion: number }) {
@@ -57,17 +82,52 @@ export async function acquireWorkflowAdmission(db: NonNullable<Awaited<ReturnTyp
     ]);
     const session = sessionRows[0];
     if (!session) throw new Error("Session not found");
-    assertWorkflowAdmission({ sessionId: input.sessionId, sessionVersion: session.workflowVersion, sessionRunning: session.status === "RUNNING" || Boolean(session.workflowLockToken), requestExists: Boolean(requestRows[0]), activeUserJobs: activeRows.length, expectedVersion: input.expectedVersion });
+    if (activeRows.length < WORKFLOW_CONCURRENCY_LIMIT) {
+      assertWorkflowAdmission({ sessionId: input.sessionId, sessionVersion: session.workflowVersion, sessionRunning: session.status === "RUNNING" || Boolean(session.workflowLockToken), requestExists: Boolean(requestRows[0]), activeUserJobs: activeRows.length, expectedVersion: input.expectedVersion });
+    } else {
+      if (requestRows[0]) throw new Error("Duplicate workflow request rejected");
+      if (session.workflowVersion !== input.expectedVersion) throw new Error("Stale workflow session version");
+      if (session.status === "RUNNING" || Boolean(session.workflowLockToken)) throw new Error("A workflow is already running for this session");
+    }
+    const status = activeRows.length < WORKFLOW_CONCURRENCY_LIMIT ? "RUNNING" : "QUEUED";
+    const queuePosition = calculateWorkflowQueuePosition(activeRows.length);
     const updated = await tx.update(repairSessions).set({ status: "RUNNING", workflowLockToken: lockToken, workflowStartedAt: new Date(), workflowVersion: sql`${repairSessions.workflowVersion} + 1` }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId), ne(repairSessions.status, "RUNNING"), eq(repairSessions.workflowVersion, input.expectedVersion)));
     if (!updated[0] || updated[0].affectedRows !== 1) throw new Error("Stale workflow session version or session lock");
-    await tx.insert(workflowRequests).values({ requestKey: input.requestKey, userId: input.userId, sessionId: input.sessionId, expectedVersion: input.expectedVersion, status: "RUNNING" });
-    return { lockToken, version: input.expectedVersion + 1 };
+    await tx.insert(workflowRequests).values({ requestKey: input.requestKey, userId: input.userId, sessionId: input.sessionId, expectedVersion: input.expectedVersion, status, queuePosition, startedAt: status === "RUNNING" ? new Date() : null });
+    return { lockToken, version: input.expectedVersion + 1, status, queuePosition };
   });
 }
 
-export async function releaseWorkflowAdmission(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: { userId: number; sessionId: number; requestKey: string; lockToken: string; status: "COMPLETED" | "FAILED"; reportId?: string }) {
+export async function claimQueuedWorkflow(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: { userId: number; requestKey: string }) {
+  return db.transaction(async tx => {
+    const requestRows = await tx.select().from(workflowRequests).where(and(eq(workflowRequests.requestKey, input.requestKey), eq(workflowRequests.userId, input.userId))).limit(1);
+    const request = requestRows[0];
+    if (!request) throw new Error("Workflow job not found");
+    if (request.status === "RUNNING") return true;
+    if (request.status !== "QUEUED") throw new Error(`Workflow job is ${request.status.toLowerCase()}`);
+    const activeRows = await tx.select().from(workflowRequests).where(and(eq(workflowRequests.userId, input.userId), eq(workflowRequests.status, "RUNNING")));
+    if (activeRows.length >= WORKFLOW_CONCURRENCY_LIMIT) return false;
+    const queuedRows = await tx.select().from(workflowRequests).where(and(eq(workflowRequests.userId, input.userId), eq(workflowRequests.status, "QUEUED"))).orderBy(asc(workflowRequests.createdAt)).limit(1);
+    if (queuedRows[0] && queuedRows[0].requestKey !== input.requestKey) return false;
+    assertWorkflowStatusTransition("QUEUED", "RUNNING");
+    const updated = await tx.update(workflowRequests).set({ status: "RUNNING", startedAt: new Date(), queuePosition: 0 }).where(and(eq(workflowRequests.requestKey, input.requestKey), eq(workflowRequests.userId, input.userId), eq(workflowRequests.status, "QUEUED")));
+    return Boolean(updated[0]?.affectedRows === 1);
+  });
+}
+
+export async function waitForWorkflowStart(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: { userId: number; requestKey: string; timeoutMs?: number }) {
+  const deadline = Date.now() + (input.timeoutMs ?? 30_000);
+  while (Date.now() <= deadline) {
+    const started = await claimQueuedWorkflow(db, input);
+    if (started) return true;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error("Workflow queue timeout");
+}
+
+export async function releaseWorkflowAdmission(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: { userId: number; sessionId: number; requestKey: string; lockToken: string; status: "COMPLETED" | "FAILED"; reportId?: string; errorMessage?: string }) {
   await db.transaction(async tx => {
-    await tx.update(workflowRequests).set({ status: input.status, reportId: input.reportId ?? null, completedAt: new Date() }).where(and(eq(workflowRequests.requestKey, input.requestKey), eq(workflowRequests.userId, input.userId), eq(workflowRequests.sessionId, input.sessionId)));
+    await tx.update(workflowRequests).set({ status: input.status, reportId: input.reportId ?? null, errorMessage: input.errorMessage ?? null, completedAt: new Date(), queuePosition: 0 }).where(and(eq(workflowRequests.requestKey, input.requestKey), eq(workflowRequests.userId, input.userId), eq(workflowRequests.sessionId, input.sessionId)));
     await tx.update(repairSessions).set({ status: input.status === "COMPLETED" ? "COMPLETE" : "FAILED", workflowLockToken: null, workflowStartedAt: null }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId), eq(repairSessions.workflowLockToken, input.lockToken)));
   });
 }

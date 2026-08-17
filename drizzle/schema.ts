@@ -128,9 +128,13 @@ export const workflowRequests = mysqlTable("workflow_requests", {
   userId: int("userId").notNull(),
   sessionId: int("sessionId").notNull(),
   expectedVersion: int("expectedVersion").notNull(),
-  status: mysqlEnum("status", ["RUNNING", "COMPLETED", "FAILED"]).default("RUNNING").notNull(),
+  status: mysqlEnum("status", ["QUEUED", "RUNNING", "COMPLETED", "FAILED"]).default("QUEUED").notNull(),
+  queuePosition: int("queuePosition").default(0).notNull(),
   reportId: varchar("reportId", { length: 64 }),
+  errorMessage: text("errorMessage"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
+  startedAt: timestamp("startedAt"),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   completedAt: timestamp("completedAt"),
 });
 
