@@ -346,10 +346,10 @@
 
 ## Persistent Repair History
 
-- [ ] Audit repair history schema, helpers, router procedures, UI, and ownership boundaries
-- [ ] Add failing tests for history persistence, authenticated view, delete, restore, and cross-user protection
-- [ ] Implement persistent history deletion and restoration plus Repair Center actions without changing validation or security
-- [ ] Run history-focused and full regression tests, schema/build checks, visual verification, and save a checkpoint
+- [x] Audit repair history schema, helpers, router procedures, UI, and ownership boundaries
+- [x] Add failing tests for history persistence, authenticated view, delete, restore, and cross-user protection
+- [x] Implement persistent history deletion and restoration plus Repair Center actions without changing validation or security
+- [x] Run history-focused and full regression tests, schema/build checks, visual verification, and save a checkpoint
 
 ## Persistent Repair History Completion
 
