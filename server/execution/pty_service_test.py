@@ -38,6 +38,20 @@ def test_interactive_stdin_stdout_stderr_and_exit():
             assert messages[-1]["type"] == "exit"
 
 
+def test_resize_updates_terminal_dimensions():
+    with TestClient(app) as client:
+        with client.websocket_connect("/ws") as ws:
+            ws.receive_json()
+            ws.send_json({"type": "start", "command": sys.executable, "args": ["-u", "-c", "import time; time.sleep(2)"], "timeout_ms": 3000})
+            receive_until(ws, lambda item: item["type"] == "ready")
+            ws.send_json({"type": "resize", "cols": 120, "rows": 40})
+            resized = receive_until(ws, lambda item: item["type"] == "resized")
+            assert resized[-1]["cols"] == 120
+            assert resized[-1]["rows"] == 40
+            ws.send_json({"type": "terminate"})
+            receive_until(ws, lambda item: item["type"] == "exit")
+
+
 def test_timeout_terminates_and_cleans_up():
     with TestClient(app) as client:
         with client.websocket_connect("/ws") as ws:

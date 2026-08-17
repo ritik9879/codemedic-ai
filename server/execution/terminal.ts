@@ -10,7 +10,8 @@ import { createTerminalLog } from "../operations/terminalLogging";
 type SourceFile = { path: string; content: string; language?: string };
 type StartMessage = { type: "start"; language: CompilerLanguage; files: SourceFile[]; timeoutMs?: number };
 type InputMessage = { type: "input"; data: string };
-type TerminalMessage = StartMessage | InputMessage | { type: "terminate" };
+type ResizeMessage = { type: "resize"; cols: number; rows: number };
+type TerminalMessage = StartMessage | InputMessage | ResizeMessage | { type: "terminate" };
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_INPUT_BYTES = 64_000;
@@ -160,6 +161,7 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
 
     const handleMessage = async (message: TerminalMessage) => {
       if (message.type === "start") return handleStart(message);
+      if (message.type === "resize") { sendBackend({ type: "resize", cols: message.cols, rows: message.rows }); return; }
       if (message.type === "input") {
         const data = message.data.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
         if (Buffer.byteLength(data, "utf8") > MAX_INPUT_BYTES) { emit(socket, { type: "error", message: "Terminal input is too large" }); return; }

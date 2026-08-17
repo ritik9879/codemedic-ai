@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import os
 import pty
 import signal
+import struct
+import termios
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -56,6 +59,14 @@ class PtySession:
         os.set_blocking(master_fd, False)
         os.set_blocking(stderr_read, False)
         return cls(pid=pid, master_fd=master_fd, stderr_fd=stderr_read, loop=loop, started_at=time.monotonic())
+
+    def resize(self, cols: Any, rows: Any) -> None:
+        try:
+            width = max(10, min(300, int(cols)))
+            height = max(3, min(100, int(rows)))
+        except (TypeError, ValueError):
+            raise ValueError("Invalid terminal size")
+        fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
 
     def write(self, data: str) -> None:
         normalized = _normalize_input(data)
@@ -119,20 +130,34 @@ async def _send(websocket: WebSocket, payload: dict[str, Any]) -> None:
         return
 
 
+async def _read_fd(loop: asyncio.AbstractEventLoop, fd: int) -> bytes | None:
+    ready: asyncio.Future[bytes | None] = loop.create_future()
+
+    def read_ready() -> None:
+        try:
+            data = os.read(fd, 4096)
+        except BlockingIOError:
+            return
+        except OSError:
+            if not ready.done():
+                ready.set_result(None)
+            return
+        if not ready.done():
+            ready.set_result(data or None)
+
+    loop.add_reader(fd, read_ready)
+    try:
+        return await ready
+    finally:
+        loop.remove_reader(fd)
+
+
 async def _stream_fd(websocket: WebSocket, session: PtySession, fd: int, stream: str) -> None:
     while True:
-        try:
-            data = await session.loop.run_in_executor(None, os.read, fd, 4096)
-        except (BlockingIOError, OSError):
-            if session.return_code is not None:
-                return
-            await asyncio.sleep(0.01)
-            continue
+        data = await _read_fd(session.loop, fd)
         if not data:
             return
         await _send(websocket, {"type": stream, "data": data.decode("utf-8", errors="replace")})
-        if session.return_code is not None:
-            await asyncio.sleep(0)
 
 
 @app.websocket("/ws")
@@ -208,6 +233,13 @@ async def terminal_socket(websocket: WebSocket) -> None:
                 ]
                 exit_task = asyncio.create_task(observe_exit(local_session))
                 timeout_task = asyncio.create_task(timeout_watch(local_session, timeout_ms))
+            elif message_type == "resize":
+                if session is not None:
+                    try:
+                        session.resize(message.get("cols"), message.get("rows"))
+                        await _send(websocket, {"type": "resized", "cols": int(message.get("cols")), "rows": int(message.get("rows"))})
+                    except (OSError, ValueError) as error:
+                        await _send(websocket, {"type": "error", "message": str(error)})
             elif message_type == "input":
                 if session is None:
                     await _send(websocket, {"type": "error", "message": "Terminal is not running"})

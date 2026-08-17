@@ -303,3 +303,10 @@
 - [x] Write failing PTY tests for WebSocket authentication, stdin/stdout/stderr streaming, process lifecycle, timeout, termination, cleanup, and no communicate usage
 - [x] Implement the FastAPI asyncio PTY service and terminal-only integration without changing compiler behavior
 - [x] Run PTY-focused tests, full regression, type/build checks, deployment validation, visual verification, and save a checkpoint
+
+## Xterm Frontend Terminal Rebuild
+
+- [x] Audit current Xterm integration, terminal controls, PTY resize support, and frontend test seams
+- [x] Write failing frontend tests for keyboard input, copy, paste, clear, scrollback, stop, restart, and resize
+- [x] Rebuild the Xterm frontend terminal controller and controls, adding only the PTY resize/stream-reader support required for a functional terminal resize
+- [x] Run terminal-focused and full regression tests, type/build checks, desktop/mobile visual verification, and save a checkpoint

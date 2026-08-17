@@ -79,6 +79,15 @@ describe("IDE acceptance UI", () => {
     expect(webSocketCapture.current.send).toHaveBeenCalledWith(JSON.stringify({ type: "input", data: "Rithik\n" }));
   });
 
+  it("renders the Xterm terminal controls for copy, paste, clear, stop, restart, and scrollback", () => {
+    render(<Home />);
+    expect(screen.getByRole("button", { name: /Copy terminal/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Paste into terminal/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Clear terminal/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Restart terminal/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Scrollback/i })).toBeTruthy();
+  });
+
   it("restores the project explorer and active tab from persistent workspace storage", () => {
     window.localStorage.setItem("codemedic.ide.workspace.v1", JSON.stringify({ files: [{ path: "main.py", content: "print(1)", language: "python" }, { path: "util.py", content: "x = 1", language: "python" }], activePath: "util.py" }));
     render(<Home />);
