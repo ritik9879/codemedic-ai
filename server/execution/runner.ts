@@ -9,6 +9,7 @@ export type ExecutionResult = { stdout: string; stderr: string; exitCode: number
 export type InteractiveProcess = { child: ChildProcessWithoutNullStreams; cleanup: () => Promise<void> };
 
 const MAX_OUTPUT = 120_000;
+export const DEFAULT_INTERACTIVE_TIMEOUT_MS = 30_000;
 
 function killTree(child: ChildProcessWithoutNullStreams) { try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }
 function applyProcessLimits(pid: number | undefined) { if (!pid) return; const limiter = spawn("prlimit", [`--pid=${pid}`, `--cpu=${Math.ceil(RESOURCE_LIMITS.cpuMs / 1000)}`, `--as=${RESOURCE_LIMITS.memoryBytes}`, `--nproc=${RESOURCE_LIMITS.processCount}`], { stdio: "ignore" }); limiter.unref(); }
@@ -44,7 +45,7 @@ export async function runProgram(language: RuntimeLanguage, files: SourceFile[],
   try { return await execute(compiled.plan.command, compiled.plan.args, compiled.plan.workspace, stdin, Math.min(timeoutMs, RESOURCE_LIMITS.workflowTimeoutMs)); } finally { await compiled.plan.cleanup(); }
 }
 
-export async function startInteractiveProgram(language: RuntimeLanguage, files: SourceFile[], timeoutMs = 10_000): Promise<InteractiveProcess> {
+export async function startInteractiveProgram(language: RuntimeLanguage, files: SourceFile[], timeoutMs = DEFAULT_INTERACTIVE_TIMEOUT_MS): Promise<InteractiveProcess> {
   if (!["python", "c", "cpp", "javascript", "typescript", "java"].includes(language)) throw new Error(`Runtime ${language} is not part of the capability matrix`);
   const compiled = await compileProject(language as CompilerLanguage, files);
   if (!compiled.ok) throw new Error(`${compiled.failure.message}\n${compiled.failure.stderr}`.trim());

@@ -15,9 +15,9 @@ type InputMessage = { type: "input"; data: string };
 type ResizeMessage = { type: "resize"; cols: number; rows: number };
 type TerminalMessage = StartMessage | InputMessage | ResizeMessage | { type: "terminate" };
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_TERMINAL_TIMEOUT_MS = 30_000;
 const MAX_INPUT_BYTES = 64_000;
-const MAX_TIMEOUT_MS = 120_000;
+export const MAX_TERMINAL_TIMEOUT_MS = 120_000;
 let connectionCounter = 0;
 let ptyPortPromise: Promise<number> | null = null;
 let ptyProcess: ChildProcess | null = null;
@@ -27,8 +27,8 @@ function emit(socket: WebSocket, payload: unknown) {
 }
 
 function boundedTimeout(value: number | undefined) {
-  if (!Number.isFinite(value)) return DEFAULT_TIMEOUT_MS;
-  return Math.max(100, Math.min(MAX_TIMEOUT_MS, Math.floor(value as number)));
+  if (!Number.isFinite(value)) return DEFAULT_TERMINAL_TIMEOUT_MS;
+  return Math.max(100, Math.min(MAX_TERMINAL_TIMEOUT_MS, Math.floor(value as number)));
 }
 
 function availablePort() {

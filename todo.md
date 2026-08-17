@@ -614,3 +614,19 @@
 - [x] Fix stdin delivery and terminal input state without weakening timeout or sandbox controls
 - [x] Verify Python input(), C scanf(), C++ cin, stderr, termination, restart, full regression, TypeScript, and build
 - [x] Save the verified interactive stdin fix checkpoint
+
+## Sequential Interactive Input Regression
+
+- [ ] Audit sequential prompt input handling across the client queue, WebSocket, PTY service, and timeout path
+- [ ] Add a regression test for multiple sequential Python input() prompts and equivalent C/C++ input flows
+- [ ] Fix sequential stdin delivery and prompt-state handling without weakening timeout or sandbox controls
+- [ ] Verify multiple prompts, C scanf(), C++ cin, stderr, termination, restart, full regression, TypeScript, and build
+- [ ] Save the verified sequential stdin fix checkpoint
+
+## Increased Interactive Execution Timeout
+
+- [x] Audit current default and maximum timeout values across frontend, runner, compiler, and PTY service
+- [x] Add failing tests for an interactive timeout greater than 10 seconds and bounded maximum behavior
+- [x] Increase the default interactive timeout while preserving resource limits and fail-safe maximums
+- [x] Verify prompt input, timeout, termination, full regression, TypeScript, build, and visual behavior
+- [x] Save the verified timeout-increase checkpoint

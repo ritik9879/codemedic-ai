@@ -24,11 +24,14 @@ def _normalize_input(data: str) -> str:
     return data.replace("\r\n", "\n").replace("\r", "\n")
 
 
+DEFAULT_TIMEOUT_MS = 30_000
+
+
 def _bounded_timeout(value: Any) -> int:
     try:
         parsed = int(value)
     except (TypeError, ValueError):
-        return 10_000
+        return DEFAULT_TIMEOUT_MS
     return max(MIN_TIMEOUT_MS, min(MAX_TIMEOUT_MS, parsed))
 
 
