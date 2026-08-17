@@ -449,3 +449,13 @@
 - [x] Display security findings, score, report, and recommended fixes
 - [x] Run focused tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified final-security-dashboard checkpoint
+
+## End-to-End CodeMedic Workflow Integration
+
+- [x] Audit compile/run, output, repair, validation, security, risk decision, and final-report contracts
+- [x] Add failing end-to-end tests for the exact workflow order and backend ownership of validation/security decisions
+- [x] Implement orchestration from compile/run through final report without placeholders or mock implementations
+- [x] Display original code, repaired code, program output, generated tests, test output, validation report, coverage report, security report, risk reasons, and final decision together
+- [x] Verify failure paths, deterministic evidence, and LLM repair remains separate from validation/security
+- [x] Run all focused and full regression tests, TypeScript, production build, and visual verification
+- [x] Save the verified end-to-end integration checkpoint

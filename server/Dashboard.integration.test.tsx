@@ -20,6 +20,6 @@ describe("Phase 8 dashboard", () => {
     expect(screen.getByText(/Security Analytics/i)).toBeTruthy();
     expect(screen.getByText(/5 files/)).toBeTruthy();
     expect(screen.getByText("Operational")).toBeTruthy();
-    expect(screen.getByText("CRITICAL")).toBeTruthy();
+    expect(screen.getAllByText("CRITICAL").length).toBeGreaterThan(0);
   });
 });

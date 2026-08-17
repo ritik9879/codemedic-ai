@@ -14,6 +14,7 @@ import { analyzeSecurityReport } from "./security/analyzer";
 import { compareProjectVersions, createProject, createProjectVersion, deleteProject, duplicateProject, getLatestProjectRecovery, getOwnedProject, getOwnedProjectBundle, getProjectHistory, listOwnedProjects, recoverLatestProject, renameProject, restoreProjectVersion, saveProject, saveProjectRecovery, searchOwnedProjects, type ProjectFileInput } from "./project";
 import { getDashboardAnalytics } from "./operations/analyticsService";
 import { createStructuredLog } from "./operations/monitoring";
+import { runIntegratedWorkflow } from "./workflow/integrated";
 
 const language = z.enum(["python", "javascript", "typescript", "java", "cpp"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
@@ -112,6 +113,22 @@ export const appRouter = router({
       console.log(JSON.stringify(createStructuredLog("INFO", "compiler.execution.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, exitCode: result.exitCode, timedOut: result.timedOut })));
       await db.insert(executionRuns).values({ sessionId: input.sessionId, projectId: input.projectId ?? null, phase: "ORIGINAL", stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode, timedOut: result.timedOut ? 1 : 0, durationMs: result.durationMs });
       return result;
+    }),
+    workflow: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), error: z.string().min(1).max(20_000), stdin: z.string().max(20_000).default(""), model: repairModel.default(SUPPORTED_REPAIR_MODELS[0]) })).mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      const bundle = await getOwnedSessionBundle(ctx.user.id, input.sessionId);
+      if (!bundle) throw new Error("Session not found");
+      if (input.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found");
+      await db.update(repairSessions).set({ status: "RUNNING" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));
+      try {
+        const result = await runIntegratedWorkflow({ language: bundle.session.language as RuntimeLanguage, files: bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), stdin: input.stdin, error: input.error, model: input.model as RepairModel });
+        await db.update(repairSessions).set({ status: "COMPLETE" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));
+        console.log(JSON.stringify(createStructuredLog("INFO", "workflow.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, decision: result.finalDecision, securityRisk: result.security.riskLevel })));
+        return result;
+      } catch (error) {
+        await db.update(repairSessions).set({ status: "FAILED" }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, ctx.user.id)));
+        throw error;
+      }
     }),
     repairModels: protectedProcedure.query(() => SUPPORTED_REPAIR_MODELS),
     listRepairHistory: protectedProcedure.query(({ ctx }) => listOwnedLlmRepairHistory(ctx.user.id)),

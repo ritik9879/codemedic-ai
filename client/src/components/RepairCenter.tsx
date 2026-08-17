@@ -1,5 +1,5 @@
 import React from "react";
-import { Sparkles, Clock3, ArrowUpRight, RotateCcw, Trash2 } from "lucide-react";
+import { Sparkles, Clock3, ArrowUpRight, RotateCcw, Trash2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,12 +15,14 @@ type RepairCenterProps = {
   onModelChange: (model: string) => void;
   onErrorChange: (error: string) => void;
   onRepair: () => void;
+  onRunWorkflow?: () => void;
+  isWorkflowRunning?: boolean;
   onOpenHistory: (id: number) => void;
   onDeleteHistory?: (id: number) => void;
   onRestoreHistory?: (id: number) => void;
 };
 
-export function RepairCenter({ models, selectedModel, error, histories, isRepairing, onModelChange, onErrorChange, onRepair, onOpenHistory, onDeleteHistory, onRestoreHistory }: RepairCenterProps) {
+export function RepairCenter({ models, selectedModel, error, histories, isRepairing, onModelChange, onErrorChange, onRepair, onRunWorkflow, isWorkflowRunning, onOpenHistory, onDeleteHistory, onRestoreHistory }: RepairCenterProps) {
   return <aside className="repair-center" aria-label="Repair Center">
     <div className="repair-center-heading">
       <div><div className="section-label">PHASE 4 · LLM REPAIR</div><h2>Repair Center</h2><p>Turn a runtime error into a focused repair proposal. The model returns code and reasoning; you decide what to apply.</p></div>
@@ -34,7 +36,8 @@ export function RepairCenter({ models, selectedModel, error, histories, isRepair
       </Select>
       <label className="input-label" htmlFor="repair-error">ERROR MESSAGE</label>
       <Textarea id="repair-error" value={error} onChange={event => onErrorChange(event.target.value)} className="error-input" rows={5} placeholder="Paste the runtime or compiler error" />
-      <Button className="repair-button repair-center-submit" onClick={onRepair} disabled={isRepairing}><Sparkles size={16} />{isRepairing ? "Repairing with LLM…" : "Repair with LLM"}<ArrowUpRight size={14} /></Button>
+      <Button className="repair-button repair-center-submit" onClick={onRepair} disabled={isRepairing || isWorkflowRunning}><Sparkles size={16} />{isRepairing ? "Repairing with LLM…" : "Repair with LLM"}<ArrowUpRight size={14} /></Button>
+      {onRunWorkflow && <Button variant="outline" className="repair-center-submit" onClick={onRunWorkflow} disabled={isRepairing || isWorkflowRunning}><ShieldCheck size={16} />{isWorkflowRunning ? "Running full workflow…" : "Run full workflow"}<ArrowUpRight size={14} /></Button>}
     </div>
     <div className="repair-center-history">
       <div className="repair-center-history-heading"><div className="section-label">REPAIR HISTORY</div><span>{histories.length} saved</span></div>

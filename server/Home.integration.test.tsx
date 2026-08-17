@@ -68,7 +68,7 @@ describe("IDE acceptance UI", () => {
   it("sends visible program input to the active terminal session on Enter", async () => {
     vi.stubGlobal("WebSocket", TestWebSocket);
     render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: /Run/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Run$/i }));
     await waitFor(() => expect(webSocketCapture.current).not.toBeNull());
     webSocketCapture.current.onopen?.();
     webSocketCapture.current.onmessage?.({ data: JSON.stringify({ type: "started" }) });
