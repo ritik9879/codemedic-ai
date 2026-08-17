@@ -5,7 +5,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { admitLlmRequest, admitUserRequest } from "./resourceGovernance";
-import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, acquireWorkflowAdmission, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
+import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, persistDurableWorkflowRun, acquireWorkflowAdmission, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
@@ -131,7 +131,7 @@ export const appRouter = router({
       const admission = await acquireWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, expectedVersion: input.expectedVersion });
       try {
         const result = await runIntegratedWorkflow({ language: bundle.session.language as RuntimeLanguage, files: bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), stdin: input.stdin, error: input.error, model: input.model as RepairModel });
-        const persisted = await persistWorkflowRun(db, {
+        const persisted = await persistDurableWorkflowRun(db, {
           userId: ctx.user.id,
           sessionId: input.sessionId,
           projectId: input.projectId ?? null,
@@ -150,8 +150,11 @@ export const appRouter = router({
           finalDecision: result.finalDecision,
           riskReasons: result.finalReport.riskReasons,
           finalReport: result.finalReport,
+          explanation: result.explanation,
+          diff: result.diff,
+          requestKey,
+          lockToken: admission.lockToken,
         });
-        await releaseWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, lockToken: admission.lockToken, status: "COMPLETED", reportId: persisted.reportId });
         console.log(JSON.stringify(createStructuredLog("INFO", "workflow.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, reportId: persisted.reportId, decision: result.finalDecision, securityRisk: result.security.riskLevel })));
         return { ...result, reportId: persisted.reportId, workflowRun: persisted.run };
       } catch (error) {

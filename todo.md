@@ -531,3 +531,14 @@
 - [x] Preserve panel interactions, workflow actions, terminal controls, report archive, and responsive layout
 - [x] Run focused tests, full regression, strict TypeScript, production build, and visual verification
 - [x] Save the verified Home panel refactor checkpoint
+
+## Durable ACID Workflow System
+
+- [x] Audit integrated workflow orchestration, workflow_run persistence, session updates, history updates, and transaction boundaries
+- [x] Define ACID workflow contracts for atomic success, rollback, immutable artifacts, unique workflow_run_id values, and ownership
+- [x] Add failing tests for transaction rollback at repair, validation, security, final-report, session, and history stages
+- [x] Implement one database transaction covering complete workflow artifact persistence and related session/history updates
+- [x] Enforce immutable workflow artifacts and unique workflow_run_id generation
+- [x] Propagate failures without partial writes and preserve user-scoped access controls
+- [x] Run focused transaction tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified durable ACID workflow checkpoint

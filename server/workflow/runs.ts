@@ -5,6 +5,7 @@ export {
   getOwnedWorkflowRun,
   listOwnedWorkflowRuns,
   persistWorkflowRun,
+  persistDurableWorkflowRun,
 } from "../db";
 
 export type { WorkflowRunPersistenceInput, WorkflowRunView } from "../db";
