@@ -564,3 +564,15 @@
 - [x] Integrate job status retrieval and concurrency feedback in the UI
 - [x] Run focused race tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified concurrency-protection checkpoint
+
+## Resource Protection and Exhaustion Prevention
+
+- [x] Audit current CPU, memory, process, network, LLM-token, rate, concurrency, and workflow-budget controls
+- [x] Define deterministic resource-limit contracts and fail-closed behavior
+- [x] Add failing tests for CPU, memory, process, network, token, rate, concurrency, and budget exhaustion
+- [x] Implement centralized per-user and global resource governance
+- [x] Enforce CPU, memory, process, and network limits in sandbox execution
+- [x] Enforce LLM token limits, per-user rate limits, concurrent-job limits, and workflow budgets across procedures
+- [x] Surface resource-limit status and rejection reasons in the UI and workflow evidence
+- [x] Run focused resource tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified resource-protection checkpoint

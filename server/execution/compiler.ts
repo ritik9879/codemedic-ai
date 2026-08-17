@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import type { LanguageId } from "../../shared/languageCapabilities";
+import { RESOURCE_LIMITS } from "../resourceGovernance";
 
 export type CompilerLanguage = LanguageId;
 export type CompilerFile = { path: string; content: string };
@@ -13,11 +14,11 @@ export type CompileResult = { ok: true; plan: LaunchPlan } | { ok: false; failur
 const MAX_FILE_BYTES = 100_000;
 const MAX_FILES = 32;
 const COMPILE_TIMEOUT_MS = 10_000;
-const SANDBOX_MEMORY = "536870912";
-const SANDBOX_CPU = "5";
-const SANDBOX_FILE_SIZE = "10485760";
-const SANDBOX_PROCESSES = "64";
-const NODE_SANDBOX_MEMORY = "1073741824";
+const SANDBOX_MEMORY = String(RESOURCE_LIMITS.memoryBytes);
+const SANDBOX_CPU = String(Math.max(1, Math.ceil(RESOURCE_LIMITS.cpuMs / 1000)));
+const SANDBOX_FILE_SIZE = String(10 * 1024 * 1024);
+const SANDBOX_PROCESSES = String(RESOURCE_LIMITS.processCount);
+const NODE_SANDBOX_MEMORY = String(RESOURCE_LIMITS.nodeMemoryBytes);
 const NODE_BIN = process.execPath;
 const ESBUILD_SCRIPT = join(process.cwd(), "node_modules/esbuild/bin/esbuild");
 

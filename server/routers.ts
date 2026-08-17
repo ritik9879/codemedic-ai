@@ -4,7 +4,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { admitLlmRequest, admitUserRequest } from "./resourceGovernance";
+import { admitLlmRequest, admitUserRequest, assertWorkflowBudget } from "./resourceGovernance";
 import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, persistDurableWorkflowRun, listOwnedWorkflowReportHistory, exportOwnedWorkflowReport, acquireWorkflowAdmission, waitForWorkflowStart, getOwnedWorkflowJob, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
@@ -129,9 +129,13 @@ export const appRouter = router({
       admitLlmRequest(ctx.user.id, 4000);
       const requestKey = input.requestKey ?? createWorkflowRequestKey();
       const admission = await acquireWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, expectedVersion: input.expectedVersion });
+      const workflowStartedAt = Date.now();
+      const workflowCpuStarted = process.resourceUsage().userCPUTime + process.resourceUsage().systemCPUTime;
       try {
         await waitForWorkflowStart(db, { userId: ctx.user.id, requestKey });
         const result = await runIntegratedWorkflow({ language: bundle.session.language as RuntimeLanguage, files: bundle.files.map(file => ({ path: file.path, content: file.content, language: file.language })), stdin: input.stdin, error: input.error, model: input.model as RepairModel });
+        const workflowCpuMs = Math.max(0, Math.round(((process.resourceUsage().userCPUTime + process.resourceUsage().systemCPUTime) - workflowCpuStarted) / 1000));
+        assertWorkflowBudget({ elapsedMs: Date.now() - workflowStartedAt, cpuMs: workflowCpuMs, llmTokens: 4000 });
         const persisted = await persistDurableWorkflowRun(db, {
           userId: ctx.user.id,
           sessionId: input.sessionId,
