@@ -167,3 +167,30 @@ button { cursor: pointer; }
 .basic-validation-stages { display: grid; gap: 8px; }.basic-validation-stage { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border: 1px solid #293440; border-radius: 7px; background: #151b23; }.basic-validation-stage strong, .basic-validation-stage span { display: block; }.basic-validation-stage strong { color: #dce5ef; font-size: 12px; }.basic-validation-stage span { margin-top: 4px; color: #8996a7; font-size: 10px; line-height: 1.45; }
 .basic-validation-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; color: #8491a2; font-size: 10px; }.basic-validation-meta strong { color: #d5dee9; font-family: 'JetBrains Mono', monospace; }.basic-validation-streams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }.basic-validation-panel .evidence-block { min-width: 0; }.basic-validation-panel .evidence-code { max-height: 130px; overflow: auto; }.basic-validation-panel .evidence-details { margin-top: 12px; }
 @media (max-width: 700px) { .basic-validation-streams { grid-template-columns: 1fr; } }
+
+.report-actions,
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.report-actions {
+  margin: 0.75rem 0 1rem;
+}
+
+.final-report-panel .history-card {
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.final-report-panel .history-card > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.final-report-panel .history-card strong,
+.final-report-panel .history-card span {
+  overflow-wrap: anywhere;
+}

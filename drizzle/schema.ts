@@ -90,6 +90,33 @@ export type ExecutionRun = typeof executionRuns.$inferSelect;
 export type RepairResult = typeof repairResults.$inferSelect;
 export type LlmRepairHistory = typeof llmRepairHistory.$inferSelect;
 
+export const workflowRuns = mysqlTable("workflow_runs", {
+  id: int("id").autoincrement().primaryKey(),
+  reportId: varchar("reportId", { length: 64 }).notNull().unique(),
+  userId: int("userId").notNull(),
+  sessionId: int("sessionId").notNull(),
+  projectId: int("projectId"),
+  language: varchar("language", { length: 32 }).notNull(),
+  modelName: varchar("modelName", { length: 120 }).notNull(),
+  originalError: text("originalError").notNull(),
+  stdin: text("stdin").notNull(),
+  originalFiles: json("originalFiles").notNull(),
+  repairedFiles: json("repairedFiles").notNull(),
+  originalExecution: json("originalExecution").notNull(),
+  repairedExecution: json("repairedExecution").notNull(),
+  validationEvidence: json("validationEvidence").notNull(),
+  securityEvidence: json("securityEvidence").notNull(),
+  validationScore: int("validationScore").notNull(),
+  securityScore: int("securityScore").notNull(),
+  finalDecision: mysqlEnum("finalDecision", ["AUTO_APPLY", "NEEDS_REVIEW", "REJECT"]).notNull(),
+  riskReasons: json("riskReasons").notNull(),
+  finalReport: json("finalReport").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  completedAt: timestamp("completedAt").defaultNow().notNull(),
+});
+
+export type WorkflowRun = typeof workflowRuns.$inferSelect;
+
 export const projects = mysqlTable("projects", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),

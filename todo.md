@@ -459,3 +459,21 @@
 - [x] Verify failure paths, deterministic evidence, and LLM repair remains separate from validation/security
 - [x] Run all focused and full regression tests, TypeScript, production build, and visual verification
 - [x] Save the verified end-to-end integration checkpoint
+
+## Read-Only Comprehensive Audit
+
+- [ ] Inventory project structure, checkpoints, modules, tests, and deployment configuration
+- [ ] Audit missing and incomplete features against the implemented workflow and stated acceptance criteria
+- [ ] Audit failing tests, broken modules, backend weaknesses, security boundaries, and operational risks
+- [ ] Run read-only verification checks and classify findings by severity, evidence, and confidence
+- [ ] Deliver the complete audit report without modifying implementation code
+
+## Transactional Workflow Run Reports
+
+- [x] Audit workflow orchestration, schema, database helpers, and report access boundaries
+- [x] Add workflow_run schema and migration through the schema-first database workflow
+- [x] Add failing tests for atomic persistence, immutable report IDs, ownership, reopen, compare, and export
+- [x] Implement one-transaction persistence of original/repaired code and all execution, validation, security, score, decision, model, and timestamp fields
+- [x] Add authenticated reopen, compare, and export report procedures and UI actions
+- [x] Verify rollback leaves no partial writes and run full regression, TypeScript, build, and visual checks
+- [x] Save the verified transactional workflow-run checkpoint

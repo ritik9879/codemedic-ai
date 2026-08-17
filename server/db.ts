@@ -1,5 +1,6 @@
-import { and, desc, eq } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
+import { and, desc, eq } from "drizzle-orm";
 import {
   executionRuns,
   llmRepairHistory,
@@ -8,11 +9,118 @@ import {
   repairResults,
   repairSessions,
   users,
+  workflowRuns,
+  type WorkflowRun,
 } from "../drizzle/schema";
+import type { ExecutionResult, RuntimeLanguage, SourceFile } from "./execution/runner";
 import { ENV } from "./_core/env";
 import { assertRepairHistoryOwner, restoreRepairHistoryFiles } from "./repair/history";
 
 let _db: ReturnType<typeof drizzle> | null = null;
+
+export type WorkflowRunPersistenceInput = {
+  userId: number;
+  sessionId: number;
+  projectId: number | null;
+  language: RuntimeLanguage;
+  modelName: string;
+  originalError: string;
+  stdin: string;
+  originalFiles: SourceFile[];
+  repairedFiles: SourceFile[];
+  originalExecution: ExecutionResult;
+  repairedExecution: ExecutionResult;
+  validationEvidence: unknown;
+  securityEvidence: unknown;
+  validationScore: number;
+  securityScore: number;
+  finalDecision: "AUTO_APPLY" | "NEEDS_REVIEW" | "REJECT";
+  riskReasons: string[];
+  finalReport: unknown;
+};
+
+export type WorkflowRunView = WorkflowRun & {
+  model: string;
+  originalCode: SourceFile[];
+  repairedCode: SourceFile[];
+  evidence: unknown;
+  security: unknown;
+};
+
+export function createImmutableReportId() {
+  return `cmr_${randomBytes(18).toString("base64url")}`;
+}
+
+function workflowVerdict(decision: WorkflowRunPersistenceInput["finalDecision"]): "PASS" | "REVIEW" | "REJECT" {
+  return decision === "AUTO_APPLY" ? "PASS" : decision === "NEEDS_REVIEW" ? "REVIEW" : "REJECT";
+}
+
+function toWorkflowRunView(row: WorkflowRun): WorkflowRunView {
+  return {
+    ...row,
+    model: row.modelName,
+    originalCode: row.originalFiles as SourceFile[],
+    repairedCode: row.repairedFiles as SourceFile[],
+    evidence: row.validationEvidence,
+    security: row.securityEvidence,
+  };
+}
+
+export async function persistWorkflowRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: WorkflowRunPersistenceInput) {
+  const reportId = createImmutableReportId();
+  return db.transaction(async tx => {
+    const ownedSession = await tx.select().from(repairSessions).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId))).limit(1);
+    if (!ownedSession[0]) throw new Error("Session not found");
+    const inserted = await tx.insert(workflowRuns).values({
+      reportId,
+      userId: input.userId,
+      sessionId: input.sessionId,
+      projectId: input.projectId,
+      language: input.language,
+      modelName: input.modelName,
+      originalError: input.originalError,
+      stdin: input.stdin,
+      originalFiles: input.originalFiles,
+      repairedFiles: input.repairedFiles,
+      originalExecution: input.originalExecution,
+      repairedExecution: input.repairedExecution,
+      validationEvidence: input.validationEvidence,
+      securityEvidence: input.securityEvidence,
+      validationScore: input.validationScore,
+      securityScore: input.securityScore,
+      finalDecision: input.finalDecision,
+      riskReasons: input.riskReasons,
+      finalReport: input.finalReport,
+    });
+    await tx.delete(repairFiles).where(eq(repairFiles.sessionId, input.sessionId));
+    await tx.insert(repairFiles).values(input.repairedFiles.map((file, index) => ({ sessionId: input.sessionId, path: file.path, content: file.content, language: file.language ?? input.language, isActive: index === 0 ? 1 : 0 })));
+    await tx.update(repairSessions).set({ status: "COMPLETE", score: input.validationScore, verdict: workflowVerdict(input.finalDecision) }).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId)));
+    const rows = await tx.select().from(workflowRuns).where(eq(workflowRuns.reportId, reportId)).limit(1);
+    return { reportId, workflowRunId: Number(inserted[0].insertId), run: rows[0] ? toWorkflowRunView(rows[0]) : undefined };
+  });
+}
+
+export async function getOwnedWorkflowRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, reportId: string) {
+  const rows = await db.select().from(workflowRuns).where(and(eq(workflowRuns.reportId, reportId), eq(workflowRuns.userId, userId))).limit(1);
+  return rows[0] ? toWorkflowRunView(rows[0]) : undefined;
+}
+
+export async function listOwnedWorkflowRuns(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number) {
+  const rows = await db.select().from(workflowRuns).where(eq(workflowRuns.userId, userId)).orderBy(desc(workflowRuns.createdAt));
+  return rows.map(toWorkflowRunView);
+}
+
+export async function compareOwnedWorkflowRuns(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, beforeReportId: string, afterReportId: string) {
+  const [before, after] = await Promise.all([getOwnedWorkflowRun(db, userId, beforeReportId), getOwnedWorkflowRun(db, userId, afterReportId)]);
+  if (!before || !after) return undefined;
+  return { before, after };
+}
+
+export async function exportOwnedWorkflowRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, reportId: string) {
+  const run = await getOwnedWorkflowRun(db, userId, reportId);
+  if (!run) return undefined;
+  return { reportId, contentType: "application/json" as const, filename: `${reportId}.json`, content: JSON.stringify(run, null, 2) };
+}
 
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
@@ -120,4 +228,4 @@ export async function restoreOwnedLlmRepairHistory(userId: number, historyId: nu
   return { history, session, files: repairedFiles };
 }
 
-export { executionRuns, llmRepairHistory, repairFiles, repairResults, repairSessions };
+export { executionRuns, llmRepairHistory, repairFiles, repairResults, repairSessions, workflowRuns };
