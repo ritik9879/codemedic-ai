@@ -542,3 +542,14 @@
 - [x] Propagate failures without partial writes and preserve user-scoped access controls
 - [x] Run focused transaction tests, full regression, TypeScript, production build, and visual verification
 - [x] Save the verified durable ACID workflow checkpoint
+
+## Professional Immutable Audit Reports
+
+- [x] Audit existing workflow report schema, persistence, retrieval, comparison, export, and UI paths
+- [x] Define immutable report ID, report version, canonical payload, and hash contracts
+- [x] Add failing tests for report creation, versioning, retrieval, history, comparison, hashing, JSON export, PDF export, ownership, and immutability
+- [x] Implement versioned immutable audit-report persistence with cryptographic hashes
+- [x] Implement authenticated report retrieval, history, comparison, JSON export, and PDF export
+- [x] Integrate report archive, version metadata, hash verification, comparison, and export actions in the UI
+- [x] Run focused tests, full regression, TypeScript, production build, and visual verification
+- [x] Save the verified professional audit-report checkpoint

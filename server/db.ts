@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import {
@@ -104,6 +105,46 @@ export function createImmutableReportId() {
   return `cmr_${randomBytes(18).toString("base64url")}`;
 }
 
+function normalizeAuditValue(value: unknown): unknown {
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(normalizeAuditValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right)).map(([key, item]) => [key, normalizeAuditValue(item)]));
+  }
+  return value;
+}
+
+export function canonicalizeAuditReport(value: unknown): string {
+  return JSON.stringify(normalizeAuditValue(value));
+}
+
+export function hashAuditReport(canonicalPayload: string): string {
+  return createHash("sha256").update(canonicalPayload, "utf8").digest("hex");
+}
+
+function createAuditPayload(input: WorkflowRunPersistenceInput, reportId: string, reportVersion: number) {
+  return { reportId, reportVersion, userId: input.userId, sessionId: input.sessionId, projectId: input.projectId, language: input.language, modelName: input.modelName, originalError: input.originalError, stdin: input.stdin, originalFiles: input.originalFiles, repairedFiles: input.repairedFiles, originalExecution: input.originalExecution, repairedExecution: input.repairedExecution, validationEvidence: input.validationEvidence, securityEvidence: input.securityEvidence, validationScore: input.validationScore, securityScore: input.securityScore, finalDecision: input.finalDecision, riskReasons: input.riskReasons, finalReport: input.finalReport };
+}
+
+function pdfEscape(value: string): string {
+  return value.replace(/[\\()]/g, character => `\\${character}`).replace(/\r?\n/g, " ");
+}
+
+export function renderAuditReportPdf(report: WorkflowRunView): Buffer {
+  const createdAt = report.createdAt instanceof Date ? report.createdAt.toISOString() : String(report.createdAt);
+  const lines = [`CodeMedic AI Audit Report`, `Report ID: ${report.reportId}`, `Version: ${report.reportVersion}`, `SHA-256: ${report.reportHash}`, `Decision: ${report.finalDecision}`, `Validation score: ${report.validationScore}`, `Security score: ${report.securityScore}`, `Created: ${createdAt}`];
+  const stream = [`BT`, `/F1 12 Tf`, `50 760 Td`, ...lines.flatMap(line => [`(${pdfEscape(line)}) Tj`, `0 -18 Td`]), `ET`].join("\\n");
+  const objects = [`1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj`, `2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj`, `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj`, `4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj`, `5 0 obj << /Length ${Buffer.byteLength(stream, "utf8")} >> stream\\n${stream}\\nendstream endobj`];
+  let pdf = "%PDF-1.4\\n";
+  const offsets = [0];
+  for (const object of objects) { offsets.push(Buffer.byteLength(pdf, "utf8")); pdf += `${object}\\n`; }
+  const startXref = Buffer.byteLength(pdf, "utf8");
+  pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \\n`;
+  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${startXref}\\n%%EOF`;
+  return Buffer.from(pdf, "utf8");
+}
+
 function workflowVerdict(decision: WorkflowRunPersistenceInput["finalDecision"]): "PASS" | "REVIEW" | "REJECT" {
   return decision === "AUTO_APPLY" ? "PASS" : decision === "NEEDS_REVIEW" ? "REVIEW" : "REJECT";
 }
@@ -124,8 +165,13 @@ export async function persistWorkflowRun(db: NonNullable<Awaited<ReturnType<type
   return db.transaction(async tx => {
     const ownedSession = await tx.select().from(repairSessions).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId))).limit(1);
     if (!ownedSession[0]) throw new Error("Session not found");
+    const previous = await tx.select().from(workflowRuns).where(and(eq(workflowRuns.sessionId, input.sessionId), eq(workflowRuns.userId, input.userId))).orderBy(desc(workflowRuns.reportVersion)).limit(1);
+    const reportVersion = Number(previous[0]?.reportVersion ?? 0) + 1;
+    const reportHash = hashAuditReport(canonicalizeAuditReport(createAuditPayload(input, reportId, reportVersion)));
     const inserted = await tx.insert(workflowRuns).values({
       reportId,
+      reportVersion,
+      reportHash,
       userId: input.userId,
       sessionId: input.sessionId,
       projectId: input.projectId,
@@ -288,8 +334,13 @@ export async function persistDurableWorkflowRun(db: NonNullable<Awaited<ReturnTy
   return db.transaction(async tx => {
     const ownedSession = await tx.select().from(repairSessions).where(and(eq(repairSessions.id, input.sessionId), eq(repairSessions.userId, input.userId))).limit(1);
     if (!ownedSession[0]) throw new Error("Session not found");
+    const previous = await tx.select().from(workflowRuns).where(and(eq(workflowRuns.sessionId, input.sessionId), eq(workflowRuns.userId, input.userId))).orderBy(desc(workflowRuns.reportVersion)).limit(1);
+    const reportVersion = Number(previous[0]?.reportVersion ?? 0) + 1;
+    const reportHash = hashAuditReport(canonicalizeAuditReport(createAuditPayload(input, reportId, reportVersion)));
     const inserted = await tx.insert(workflowRuns).values({
       reportId,
+      reportVersion,
+      reportHash,
       userId: input.userId,
       sessionId: input.sessionId,
       projectId: input.projectId,
@@ -329,4 +380,18 @@ export async function persistDurableWorkflowRun(db: NonNullable<Awaited<ReturnTy
     const rows = await tx.select().from(workflowRuns).where(eq(workflowRuns.reportId, reportId)).limit(1);
     return { workflowRunId: Number(inserted[0].insertId), reportId, run: rows[0] ? toWorkflowRunView(rows[0]) : undefined };
   });
+}
+
+export async function listOwnedWorkflowReportHistory(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, reportId: string) {
+  const current = await getOwnedWorkflowRun(db, userId, reportId);
+  if (!current) return undefined;
+  const rows = await db.select().from(workflowRuns).where(and(eq(workflowRuns.userId, userId), eq(workflowRuns.sessionId, current.sessionId))).orderBy(desc(workflowRuns.reportVersion), desc(workflowRuns.createdAt));
+  return rows.map(toWorkflowRunView);
+}
+
+export async function exportOwnedWorkflowReport(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, reportId: string, format: "json" | "pdf") {
+  const run = await getOwnedWorkflowRun(db, userId, reportId);
+  if (!run) return undefined;
+  if (format === "json") return { reportId, reportVersion: run.reportVersion, reportHash: run.reportHash, contentType: "application/json" as const, filename: `${reportId}.v${run.reportVersion}.json`, content: JSON.stringify(run, null, 2) };
+  return { reportId, reportVersion: run.reportVersion, reportHash: run.reportHash, contentType: "application/pdf" as const, filename: `${reportId}.v${run.reportVersion}.pdf`, content: renderAuditReportPdf(run) };
 }

@@ -5,7 +5,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { admitLlmRequest, admitUserRequest } from "./resourceGovernance";
-import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, persistDurableWorkflowRun, acquireWorkflowAdmission, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
+import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, persistDurableWorkflowRun, listOwnedWorkflowReportHistory, exportOwnedWorkflowReport, acquireWorkflowAdmission, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
@@ -156,7 +156,7 @@ export const appRouter = router({
           lockToken: admission.lockToken,
         });
         console.log(JSON.stringify(createStructuredLog("INFO", "workflow.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, reportId: persisted.reportId, decision: result.finalDecision, securityRisk: result.security.riskLevel })));
-        return { ...result, reportId: persisted.reportId, workflowRun: persisted.run };
+        return { ...result, reportId: persisted.reportId, reportVersion: persisted.run?.reportVersion ?? 1, reportHash: persisted.run?.reportHash, workflowRun: persisted.run };
       } catch (error) {
         await releaseWorkflowAdmission(db, { userId: ctx.user.id, sessionId: input.sessionId, requestKey, lockToken: admission.lockToken, status: "FAILED" }).catch(() => undefined);
         throw error;
@@ -168,6 +168,8 @@ export const appRouter = router({
     getWorkflowRun: protectedProcedure.input(z.object({ reportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64) })).query(async ({ ctx, input }) => getOwnedWorkflowRun(await requireDb(), ctx.user.id, input.reportId)),
     compareWorkflowRuns: protectedProcedure.input(z.object({ beforeReportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64), afterReportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64) })).query(async ({ ctx, input }) => compareOwnedWorkflowRuns(await requireDb(), ctx.user.id, input.beforeReportId, input.afterReportId)),
     exportWorkflowRun: protectedProcedure.input(z.object({ reportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64) })).query(async ({ ctx, input }) => exportOwnedWorkflowRun(await requireDb(), ctx.user.id, input.reportId)),
+    listWorkflowReportHistory: protectedProcedure.input(z.object({ reportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64) })).query(async ({ ctx, input }) => listOwnedWorkflowReportHistory(await requireDb(), ctx.user.id, input.reportId)),
+    exportWorkflowReport: protectedProcedure.input(z.object({ reportId: z.string().regex(/^cmr_[A-Za-z0-9_-]+$/).max(64), format: z.enum(["json", "pdf"]) })).query(async ({ ctx, input }) => exportOwnedWorkflowReport(await requireDb(), ctx.user.id, input.reportId, input.format)),
     getRepairHistory: protectedProcedure.input(z.object({ historyId: z.number().int().positive() })).query(({ ctx, input }) => getOwnedLlmRepairHistory(ctx.user.id, input.historyId)),
     deleteRepairHistory: protectedProcedure.input(z.object({ historyId: z.number().int().positive() })).mutation(({ ctx, input }) => deleteOwnedLlmRepairHistory(ctx.user.id, input.historyId)),
     restoreRepairHistory: protectedProcedure.input(z.object({ historyId: z.number().int().positive() })).mutation(({ ctx, input }) => restoreOwnedLlmRepairHistory(ctx.user.id, input.historyId)),

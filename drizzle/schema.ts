@@ -96,6 +96,8 @@ export type LlmRepairHistory = typeof llmRepairHistory.$inferSelect;
 export const workflowRuns = mysqlTable("workflow_runs", {
   id: int("id").autoincrement().primaryKey(),
   reportId: varchar("reportId", { length: 64 }).notNull().unique(),
+  reportVersion: int("reportVersion").default(1).notNull(),
+  reportHash: varchar("reportHash", { length: 64 }).notNull(),
   userId: int("userId").notNull(),
   sessionId: int("sessionId").notNull(),
   projectId: int("projectId"),

@@ -57,6 +57,13 @@
       "when": 1786982334593,
       "tag": "0007_ancient_living_tribunal",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1786984786936,
+      "tag": "0008_dapper_overlord",
+      "breakpoints": true
     }
   ]
 }

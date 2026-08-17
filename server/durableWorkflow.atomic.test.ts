@@ -24,7 +24,7 @@ const durableFixture = {
 
 function durableDb() {
   const tx = {
-    select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ id: 9, userId: 7 }]) })) })) })),
+    select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ id: 9, userId: 7 }]), orderBy: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([]) })) })) })) })),
     insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue([{ insertId: 44 }]) })),
     delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
     update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })) })),

@@ -5,6 +5,10 @@ import {
   getOwnedWorkflowRun,
   compareOwnedWorkflowRuns,
   exportOwnedWorkflowRun,
+  canonicalizeAuditReport,
+  hashAuditReport,
+  exportOwnedWorkflowReport,
+  listOwnedWorkflowReportHistory,
 } from "./workflow/runs";
 
 const reportFixture = {
@@ -29,7 +33,7 @@ function fakeDb() {
   const insertValues = vi.fn().mockResolvedValue([{ insertId: 42 }]);
   const updateSet = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
   const tx = {
-    select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ id: 9, userId: 7 }]) })) })) })),
+    select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ id: 9, userId: 7 }]), orderBy: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([]) })) })) })) })),
     insert: vi.fn(() => ({ values: insertValues })),
     delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
     update: vi.fn(() => ({ set: updateSet })),
@@ -57,6 +61,21 @@ describe("transactional workflow-run reports", () => {
     const db = { transaction: vi.fn(async () => { throw new Error("rollback"); }) };
     await expect(persistWorkflowRun(db as never, { userId: 7, sessionId: 9, projectId: null, ...reportFixture })).rejects.toThrow("rollback");
     expect(db.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("canonicalizes and hashes the immutable audit payload deterministically", () => {
+    const first = canonicalizeAuditReport({ b: 2, a: 1 });
+    const second = canonicalizeAuditReport({ a: 1, b: 2 });
+    expect(first).toBe(second);
+    expect(hashAuditReport(first)).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it("requires audit metadata and supports versioned history plus JSON and PDF export", async () => {
+    const owned = { reportId: "cmr_owned", userId: 7, reportVersion: 2, reportHash: "a".repeat(64), finalReport: reportFixture.finalReport };
+    const ownedDb = { select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ orderBy: vi.fn(() => Promise.resolve([owned])), limit: vi.fn().mockResolvedValue([owned]) })) })) })) };
+    await expect(listOwnedWorkflowReportHistory(ownedDb as never, 7, "cmr_owned")).resolves.toEqual([owned]);
+    await expect(exportOwnedWorkflowReport(ownedDb as never, 7, "cmr_owned", "json")).resolves.toMatchObject({ contentType: "application/json", filename: "cmr_owned.v2.json" });
+    await expect(exportOwnedWorkflowReport(ownedDb as never, 7, "cmr_owned", "pdf")).resolves.toMatchObject({ contentType: "application/pdf", filename: "cmr_owned.v2.pdf" });
   });
 
   it("requires ownership for reopen, compare, and export", async () => {
