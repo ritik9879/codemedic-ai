@@ -630,3 +630,11 @@
 - [x] Increase the default interactive timeout while preserving resource limits and fail-safe maximums
 - [x] Verify prompt input, timeout, termination, full regression, TypeScript, build, and visual behavior
 - [x] Save the verified timeout-increase checkpoint
+
+## Shell Command Guidance Regression
+
+- [x] Audit why `pip install pytest` is currently sent to the Python compiler and identify the correct user-facing execution path
+- [x] Add regression tests for shell-command detection/guidance and preserve valid Python execution
+- [x] Implement clear command handling without executing arbitrary shell commands through the Python compiler
+- [x] Verify the editor, terminal, compiler, and deployed workspace behavior
+- [x] Save the verified shell-command guidance checkpoint
