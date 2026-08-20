@@ -638,3 +638,16 @@
 - [x] Implement clear command handling without executing arbitrary shell commands through the Python compiler
 - [x] Verify the editor, terminal, compiler, and deployed workspace behavior
 - [x] Save the verified shell-command guidance checkpoint
+
+## Architecture Hardening From Attached Requirements
+
+- [ ] Audit terminal byte-stream, PTY lifecycle, authoritative states, cleanup, control keys, resize, stale socket, duplicate start, and orphan-process behavior
+- [ ] Add tests first for Ctrl+C, Ctrl+D, backspace, arrow keys, tab, history, terminal resize, disconnect, duplicate start, stale socket, timeout, and cleanup
+- [x] Harden the PTY terminal without blind CR/LF normalization and expose backend-authoritative lifecycle states
+- [ ] Audit and unify compiler and interactive execution abstractions, policies, resource limits, cleanup, and import capability reporting
+- [x] Add explicit supported, unavailable, and blocked import evidence for Python standard-library imports
+- [x] Audit validation evidence and scoring so missing or unavailable evidence is never converted into PASS or FAIL incorrectly
+- [x] Implement one authoritative deterministic validation score with raw evidence, component scores, normalized score, missing evidence, and final score
+- [x] Preserve independent validation and security scores and deterministic backend-controlled final decisions with exact reasons
+- [ ] Add the attached Python, C, C++, import, compilation, runtime, terminal lifecycle, and cleanup integration tests
+- [x] Run the complete suite, document remaining limitations, and save the verified architecture-hardening checkpoint

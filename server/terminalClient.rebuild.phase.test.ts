@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTerminalInputQueue } from "../client/src/lib/terminalClient";
 
 describe("rebuilt terminal client input queue", () => {
-  it("queues raw keyboard data until ready and flushes normalized input in order", () => {
+  it("queues raw keyboard data until ready and flushes input bytes in order", () => {
     const send = vi.fn();
     const queue = createTerminalInputQueue(send);
     queue.enqueue("Ritik\r");
@@ -10,7 +10,7 @@ describe("rebuilt terminal client input queue", () => {
     expect(send).not.toHaveBeenCalled();
     queue.setReady();
     expect(send.mock.calls).toEqual([
-      [{ type: "input", data: "Ritik\n" }],
+      [{ type: "input", data: "Ritik\r" }],
       [{ type: "input", data: "\n" }],
     ]);
   });

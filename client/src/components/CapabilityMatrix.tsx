@@ -4,11 +4,15 @@ import { CAPABILITY_CATEGORIES, LANGUAGE_CAPABILITIES, type CapabilityCategory, 
 const categoryLabels: Record<CapabilityCategory, string> = {
   compile: "Compile",
   run: "Run",
+  stdin: "Interactive stdin",
   syntaxValidation: "Syntax validation",
   testGeneration: "Test generation",
+  testExecution: "Test execution",
   coverage: "Coverage analysis",
   mutation: "Mutation testing",
+  differential: "Differential testing",
   security: "Security analysis",
+  imports: "Controlled imports",
 };
 
 function statusClass(status: CapabilityStatus) {

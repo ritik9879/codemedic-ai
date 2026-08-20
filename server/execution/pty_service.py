@@ -20,10 +20,6 @@ MIN_TIMEOUT_MS = 100
 MAX_INPUT_BYTES = 64_000
 
 
-def _normalize_input(data: str) -> str:
-    return data.replace("\r\n", "\n").replace("\r", "\n")
-
-
 DEFAULT_TIMEOUT_MS = 30_000
 
 
@@ -72,12 +68,12 @@ class PtySession:
         fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
 
     def write(self, data: str) -> None:
-        normalized = _normalize_input(data)
-        if not normalized:
+        if not data:
             return
-        if len(normalized.encode("utf-8")) > MAX_INPUT_BYTES:
+        encoded = data.encode("utf-8")
+        if len(encoded) > MAX_INPUT_BYTES:
             raise ValueError("Terminal input is too large")
-        os.write(self.master_fd, normalized.encode("utf-8"))
+        os.write(self.master_fd, encoded)
 
     def terminate(self) -> None:
         if self.return_code is not None:
@@ -228,12 +224,12 @@ async def terminal_socket(websocket: WebSocket) -> None:
                 finalized = False
                 session = PtySession.start(command, args, asyncio.get_running_loop())
                 local_session = session
-                await _send(websocket, {"type": "started"})
-                await _send(websocket, {"type": "ready"})
                 stream_tasks = [
                     asyncio.create_task(_stream_fd(websocket, local_session, local_session.master_fd, "stdout")),
                     asyncio.create_task(_stream_fd(websocket, local_session, local_session.stderr_fd, "stderr")),
                 ]
+                await _send(websocket, {"type": "started"})
+                await _send(websocket, {"type": "ready"})
                 exit_task = asyncio.create_task(observe_exit(local_session))
                 timeout_task = asyncio.create_task(timeout_watch(local_session, timeout_ms))
             elif message_type == "resize":
