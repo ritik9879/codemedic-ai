@@ -655,3 +655,11 @@
 - [x] Add manual-stop cleanup test with captured PID and process-table absence assertion
 - [x] Add WebSocket-disconnect cleanup test with captured PID and process-table absence assertion
 - [x] Run the cleanup suite and report actual PIDs and OS-level results without claiming unsupported zero-orphan guarantees
+
+## Final Gap 3 — Real Terminal Performance Benchmark
+
+- [x] Create a temporary development-only benchmark outside production code
+- [x] Measure terminal startup, first output, input-to-output, and cleanup latency across repeated real PTY runs
+- [x] Compute minimum, average, median, and maximum from observed samples
+- [x] Remove all temporary benchmark code and artifacts
+- [x] Report measured results and state clearly whether any target is proven
