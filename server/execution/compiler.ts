@@ -4,6 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import type { LanguageId } from "../../shared/languageCapabilities";
 import { RESOURCE_LIMITS } from "../resourceGovernance";
+import { sandboxEnvironment, sandboxLaunch, killSandboxProcessTree } from "./executionPolicy";
 
 export type CompilerLanguage = LanguageId;
 export type CompilerFile = { path: string; content: string };
@@ -24,7 +25,7 @@ const NODE_BIN = process.execPath;
 const ESBUILD_SCRIPT = join(process.cwd(), "node_modules/esbuild/bin/esbuild");
 
 function sandbox(command: string, args: string[], memory = SANDBOX_MEMORY) {
-  return { command: "unshare", args: ["--user", "--map-root-user", "--mount", "--pid", "--fork", "--mount-proc", "--net", "prlimit", `--cpu=${SANDBOX_CPU}`, `--as=${memory}`, `--fsize=${SANDBOX_FILE_SIZE}`, `--nproc=${SANDBOX_PROCESSES}`, "--", command, ...args] };
+  return sandboxLaunch(command, args, { cpuSeconds: Number(SANDBOX_CPU), memoryBytes: Number(memory), fileSizeBytes: Number(SANDBOX_FILE_SIZE), processCount: Number(SANDBOX_PROCESSES) });
 }
 
 function safePath(path: string) {
@@ -36,11 +37,11 @@ function safePath(path: string) {
 function runCompiler(command: string, args: string[], cwd: string, memory = SANDBOX_MEMORY) {
   return new Promise<{ stdout: string; stderr: string; exitCode: number | null; timedOut: boolean }>(resolve => {
     const wrapped = sandbox(command, args, memory);
-    const child = spawn(wrapped.command, wrapped.args, { cwd, env: { PATH: process.env.PATH ?? "", HOME: cwd }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const child = spawn(wrapped.command, wrapped.args, { cwd, env: sandboxEnvironment(cwd), stdio: ["ignore", "pipe", "pipe"], detached: true });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
-    const kill = () => { timedOut = true; try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
+    const kill = () => { timedOut = true; killSandboxProcessTree(child); };
     const timer = setTimeout(kill, COMPILE_TIMEOUT_MS);
     child.stdout.on("data", chunk => { stdout += chunk.toString(); });
     child.stderr.on("data", chunk => { stderr += chunk.toString(); });

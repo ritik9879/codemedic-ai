@@ -1,4 +1,4 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { RESOURCE_LIMITS } from "../resourceGovernance";
 
 export function sandboxEnvironment(cwd: string): NodeJS.ProcessEnv {
@@ -11,7 +11,11 @@ export function applySandboxProcessLimits(pid: number | undefined): void {
   limiter.unref();
 }
 
-export function killSandboxProcessTree(child: ChildProcessWithoutNullStreams): void {
+export function sandboxLaunch(command: string, args: string[], limits: { cpuSeconds: number; memoryBytes: number; fileSizeBytes: number; processCount: number }): { command: string; args: string[] } {
+  return { command: "unshare", args: ["--user", "--map-root-user", "--mount", "--pid", "--fork", "--mount-proc", "--net", "prlimit", `--cpu=${limits.cpuSeconds}`, `--as=${limits.memoryBytes}`, `--fsize=${limits.fileSizeBytes}`, `--nproc=${limits.processCount}`, "--", command, ...args] };
+}
+
+export function killSandboxProcessTree(child: ChildProcess): void {
   try {
     if (child.pid) process.kill(-child.pid, "SIGKILL");
   } catch {
