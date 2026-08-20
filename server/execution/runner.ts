@@ -7,7 +7,6 @@ import { sandboxEnvironment, applySandboxProcessLimits, killSandboxProcessTree }
 export type RuntimeLanguage = LanguageId | "java";
 export type SourceFile = CompilerFile & { language?: string };
 export type ExecutionResult = { stdout: string; stderr: string; exitCode: number | null; timedOut: boolean; durationMs: number; unsupported?: boolean; inputRequired?: boolean };
-export type InteractiveProcess = { child: ChildProcessWithoutNullStreams; cleanup: () => Promise<void> };
 
 const MAX_OUTPUT = 120_000;
 export const DEFAULT_INTERACTIVE_TIMEOUT_MS = 30_000;
@@ -44,15 +43,6 @@ export async function runProgram(language: RuntimeLanguage, files: SourceFile[],
   const compiled = await compileProject(language as CompilerLanguage, files);
   if (!compiled.ok) return { stdout: compiled.failure.stdout, stderr: `${compiled.failure.message}\n${compiled.failure.stderr}`.trim(), exitCode: compiled.failure.exitCode, timedOut: compiled.failure.timedOut, durationMs: 0 };
   try { return await execute(compiled.plan.command, compiled.plan.args, compiled.plan.workspace, stdin, Math.min(timeoutMs, RESOURCE_LIMITS.workflowTimeoutMs)); } finally { await compiled.plan.cleanup(); }
-}
-
-export async function startInteractiveProgram(language: RuntimeLanguage, files: SourceFile[], timeoutMs = DEFAULT_INTERACTIVE_TIMEOUT_MS): Promise<InteractiveProcess> {
-  if (!["python", "c", "cpp", "javascript", "typescript", "java"].includes(language)) throw new Error(`Runtime ${language} is not part of the capability matrix`);
-  const compiled = await compileProject(language as CompilerLanguage, files);
-  if (!compiled.ok) throw new Error(`${compiled.failure.message}\n${compiled.failure.stderr}`.trim());
-  const child = spawn(compiled.plan.command, compiled.plan.args, { cwd: compiled.plan.workspace, env: sandboxEnvironment(compiled.plan.workspace), stdio: ["pipe", "pipe", "pipe"], detached: true });
-  applyProcessLimits(child.pid);
-  return { child, cleanup: async () => { if (!child.killed) killTree(child); await compiled.plan.cleanup(); } };
 }
 
 export { killTree };

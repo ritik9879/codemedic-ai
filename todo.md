@@ -651,3 +651,13 @@
 - [x] Preserve independent validation and security scores and deterministic backend-controlled final decisions with exact reasons
 - [x] Add the attached Python, C, C++, import, compilation, runtime, terminal lifecycle, and cleanup integration tests
 - [x] Run the complete suite, document remaining limitations, and save the verified architecture-hardening checkpoint
+
+## Final Terminal + Compiler Architecture Fix
+
+- [x] Audit every current execution path, including PTY, pipe runner, compiler adapters, terminal WebSocket, and session lifecycle
+- [x] Add real integration tests first for Python input, C scanf, C++ cin, imports, stdout, stderr, Ctrl+C, Ctrl+D, timeout, cleanup, disconnect, restart, Compile & Run, and duplicate execution
+- [x] Ensure all interactive programs use the PTY execution adapter and remove/refactor duplicate interactive pipe execution
+- [x] Preserve raw Xterm/PTY input and output semantics, including control characters, escape sequences, resize, and stderr
+- [x] Harden authoritative lifecycle, process-group cleanup, timeout, disconnect, duplicate-session, and stale-socket behavior
+- [x] Measure actual startup, compilation, first-output, input-to-output, and cleanup latency without fabricated benchmark values
+- [x] Run the complete terminal/compiler suite, TypeScript, build, and live verification; save the scoped checkpoint
