@@ -1,5 +1,5 @@
 export function normalizeTerminalInput(data: string) {
-  return data;
+  return data.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
 }
 
 type InputMessage = { type: "input"; data: string };

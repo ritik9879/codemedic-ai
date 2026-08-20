@@ -2,23 +2,23 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { compileProject, type CompilerLanguage, type CompilerFile } from "./compiler";
 import type { LanguageId } from "../../shared/languageCapabilities";
 import { RESOURCE_LIMITS } from "../resourceGovernance";
-import { sandboxEnvironment, applySandboxProcessLimits, killSandboxProcessTree } from "./executionPolicy";
 
 export type RuntimeLanguage = LanguageId | "java";
 export type SourceFile = CompilerFile & { language?: string };
 export type ExecutionResult = { stdout: string; stderr: string; exitCode: number | null; timedOut: boolean; durationMs: number; unsupported?: boolean; inputRequired?: boolean };
+export type InteractiveProcess = { child: ChildProcessWithoutNullStreams; cleanup: () => Promise<void> };
 
 const MAX_OUTPUT = 120_000;
 export const DEFAULT_INTERACTIVE_TIMEOUT_MS = 30_000;
 
-function killTree(child: ChildProcessWithoutNullStreams) { killSandboxProcessTree(child); }
-function applyProcessLimits(pid: number | undefined) { applySandboxProcessLimits(pid); }
+function killTree(child: ChildProcessWithoutNullStreams) { try { if (child.pid) process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }
+function applyProcessLimits(pid: number | undefined) { if (!pid) return; const limiter = spawn("prlimit", [`--pid=${pid}`, `--cpu=${Math.ceil(RESOURCE_LIMITS.cpuMs / 1000)}`, `--as=${RESOURCE_LIMITS.memoryBytes}`, `--nproc=${RESOURCE_LIMITS.processCount}`], { stdio: "ignore" }); limiter.unref(); }
 function cap(value: string) { return value.length > MAX_OUTPUT ? `${value.slice(0, MAX_OUTPUT)}\n[output truncated]` : value; }
 
 async function execute(command: string, args: string[], cwd: string, stdin: string, timeoutMs: number): Promise<ExecutionResult> {
   return new Promise(resolve => {
     const started = Date.now();
-    const child = spawn(command, args, { cwd, env: sandboxEnvironment(cwd), stdio: ["pipe", "pipe", "pipe"], detached: true });
+    const child = spawn(command, args, { cwd, env: { PATH: process.env.PATH ?? "", HOME: cwd, CODEMEDIC_NETWORK: "disabled" }, stdio: ["pipe", "pipe", "pipe"], detached: true });
     applyProcessLimits(child.pid);
     let stdout = "";
     let stderr = "";
@@ -43,6 +43,15 @@ export async function runProgram(language: RuntimeLanguage, files: SourceFile[],
   const compiled = await compileProject(language as CompilerLanguage, files);
   if (!compiled.ok) return { stdout: compiled.failure.stdout, stderr: `${compiled.failure.message}\n${compiled.failure.stderr}`.trim(), exitCode: compiled.failure.exitCode, timedOut: compiled.failure.timedOut, durationMs: 0 };
   try { return await execute(compiled.plan.command, compiled.plan.args, compiled.plan.workspace, stdin, Math.min(timeoutMs, RESOURCE_LIMITS.workflowTimeoutMs)); } finally { await compiled.plan.cleanup(); }
+}
+
+export async function startInteractiveProgram(language: RuntimeLanguage, files: SourceFile[], timeoutMs = DEFAULT_INTERACTIVE_TIMEOUT_MS): Promise<InteractiveProcess> {
+  if (!["python", "c", "cpp", "javascript", "typescript", "java"].includes(language)) throw new Error(`Runtime ${language} is not part of the capability matrix`);
+  const compiled = await compileProject(language as CompilerLanguage, files);
+  if (!compiled.ok) throw new Error(`${compiled.failure.message}\n${compiled.failure.stderr}`.trim());
+  const child = spawn(compiled.plan.command, compiled.plan.args, { cwd: compiled.plan.workspace, env: { PATH: process.env.PATH ?? "", HOME: compiled.plan.workspace, CODEMEDIC_NETWORK: "disabled" }, stdio: ["pipe", "pipe", "pipe"], detached: true });
+  applyProcessLimits(child.pid);
+  return { child, cleanup: async () => { if (!child.killed) killTree(child); await compiled.plan.cleanup(); } };
 }
 
 export { killTree };

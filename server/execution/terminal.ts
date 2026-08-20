@@ -8,7 +8,6 @@ import { WebSocketServer, WebSocket, type RawData } from "ws";
 import { sdk } from "../_core/sdk";
 import { compileProject, type CompilerLanguage, type LaunchPlan } from "./compiler";
 import { createTerminalLog } from "../operations/terminalLogging";
-import type { TerminalLifecycleState } from "../../shared/terminalLifecycle";
 
 type SourceFile = { path: string; content: string; language?: string };
 type StartMessage = { type: "start"; language: CompilerLanguage; files: SourceFile[]; timeoutMs?: number };
@@ -25,10 +24,6 @@ let ptyProcess: ChildProcess | null = null;
 
 function emit(socket: WebSocket, payload: unknown) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
-}
-
-function emitState(socket: WebSocket, state: TerminalLifecycleState) {
-  emit(socket, { type: "state", state });
 }
 
 function boundedTimeout(value: number | undefined) {
@@ -157,20 +152,17 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
     const handleStart = async (message: StartMessage) => {
       if (started || closed) { emit(socket, { type: "error", message: "Terminal session already started" }); return; }
       started = true;
-      emitState(socket, "COMPILING");
       const timeoutMs = boundedTimeout(message.timeoutMs);
       console.log(JSON.stringify(createTerminalLog("terminal.start_requested", { connectionId, language: message.language, fileCount: message.files.length, timeoutMs })));
       emit(socket, { type: "compiling", language: message.language });
       const compiled = await compileProject(message.language, message.files);
       if (!compiled.ok) {
-        emitState(socket, "ERROR");
         emit(socket, { type: "compile_error", message: `${compiled.failure.message}\n${compiled.failure.stderr}`.trim() });
         await cleanup();
         return;
       }
       plan = compiled.plan;
       const launchPlan = plan;
-      emitState(socket, "STARTING");
       const port = await ensurePtyService();
       backend = new WebSocket(`ws://127.0.0.1:${port}/ws`);
       backend.on("message", (raw: RawData) => {
@@ -178,15 +170,13 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
         if (event.type === "connected") return;
         if (event.type === "starting") return emit(socket, { type: "compiling", timeoutMs: event.timeout_ms });
         if (event.type === "started") { emit(socket, { type: "started", language: message.language }); return; }
-        if (event.type === "ready") { ready = true; emitState(socket, "READY"); emit(socket, { type: "ready", language: message.language }); flushInput(); return; }
-        if (event.type === "stdin_delivered") { emitState(socket, "RUNNING"); return emit(socket, event); }
-        if (event.type === "timeout") { emitState(socket, "TIMEOUT"); emit(socket, event); return; }
-        if (event.type === "terminated") { emitState(socket, "STOPPING"); emit(socket, event); return; }
-        if (event.type === "exit") { emitState(socket, "EXITED"); emit(socket, event); void cleanup(); return; }
+        if (event.type === "ready") { ready = true; emit(socket, { type: "ready", language: message.language }); flushInput(); return; }
+        if (event.type === "stdin_delivered") return emit(socket, event);
+        if (event.type === "exit") { emit(socket, event); void cleanup(); return; }
         emit(socket, event);
       });
       backend.once("open", () => sendBackend({ type: "start", command: launchPlan.command, args: launchPlan.args, timeout_ms: timeoutMs }));
-      backend.once("error", error => { emitState(socket, "ERROR"); emit(socket, { type: "error", message: error.message }); void cleanup(); });
+      backend.once("error", error => { emit(socket, { type: "error", message: error.message }); void cleanup(); });
       backend.once("close", () => { backend = null; });
     };
 
@@ -194,22 +184,19 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
       if (message.type === "start") return handleStart(message);
       if (message.type === "resize") { sendBackend({ type: "resize", cols: message.cols, rows: message.rows }); return; }
       if (message.type === "input") {
-        const data = message.data;
-        emitState(socket, "WAITING_FOR_INPUT");
+        const data = message.data.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
         if (Buffer.byteLength(data, "utf8") > MAX_INPUT_BYTES) { emit(socket, { type: "error", message: "Terminal input is too large" }); return; }
         if (!backend || !ready) pendingInput.push(data);
         else sendBackend({ type: "input", data });
         return;
       }
       if (message.type === "terminate") {
-        emitState(socket, "STOPPING");
         if (!backend || !ready) pendingTerminate = true;
         else sendBackend({ type: "terminate" });
         return;
       }
     };
 
-    emitState(socket, "CONNECTING");
     emit(socket, { type: "connected", connectionId });
     console.log(JSON.stringify(createTerminalLog("terminal.connected", { connectionId })));
     socket.on("message", raw => {

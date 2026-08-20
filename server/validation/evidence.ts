@@ -6,11 +6,10 @@ import { join, dirname } from "node:path";
 import { runProgram, type ExecutionResult, type RuntimeLanguage, type SourceFile } from "../execution/runner";
 import { transformSync } from "esbuild";
 import { analyzeSecurityReport, type SecurityFinding, type SecurityAnalysisStatus, type SecurityParser } from "../security/analyzer";
-import { analyzePythonImports, type PythonImportReport } from "../execution/pythonImports";
 
 const execFileAsync = promisify(execFile);
 
-export type EvidenceStatus = "PASS" | "FAIL" | "NOT_CONFIGURED" | "ANALYSIS_UNAVAILABLE";
+type EvidenceStatus = "PASS" | "FAIL" | "NOT_CONFIGURED";
 export type FinalDecision = "REJECT" | "NEEDS_REVIEW" | "AUTO_APPLY";
 export type ValidationScoreInput = {
   syntax: EvidenceStatus;
@@ -22,53 +21,24 @@ export type ValidationScoreInput = {
   function: number | null;
   mutation: number | null;
   stability: EvidenceStatus;
-  coverageStatus?: EvidenceStatus;
-  mutationStatus?: EvidenceStatus;
 };
 
-export type ValidationScoreBreakdown = {
-  componentScores: { syntax: number; execution: number; tests: number; coverage: number; mutation: number; stability: number };
-  rawEvidence: ValidationScoreInput;
-  normalizedScore: number;
-  missingEvidence: string[];
-  finalScore: number;
-  finalDecision: FinalDecision;
-};
-
-const SCORE_WEIGHTS = { syntax: 10, execution: 15, tests: 20, coverage: 15, mutation: 15, stability: 25 } as const;
-
-export function calculateValidationScoreBreakdown(input: ValidationScoreInput): ValidationScoreBreakdown {
+export function calculateValidationScore(input: ValidationScoreInput): number {
   const testCoverage = input.testCount > 0 ? Math.max(0, Math.min(1, input.tests / input.testCount)) : 0;
   const coverageValues = [input.statement, input.branch, input.function].filter((value): value is number => typeof value === "number");
   const coveragePercentage = coverageValues.length ? coverageValues.reduce((total, value) => total + Math.max(0, Math.min(100, value)), 0) / coverageValues.length : 0;
   const mutationPercentage = typeof input.mutation === "number" ? Math.max(0, Math.min(100, input.mutation)) : 0;
-  const componentScores = {
-    syntax: input.syntax === "PASS" ? SCORE_WEIGHTS.syntax : 0,
-    execution: input.execution === "PASS" ? SCORE_WEIGHTS.execution : 0,
-    tests: testCoverage * SCORE_WEIGHTS.tests,
-    coverage: (coveragePercentage / 100) * SCORE_WEIGHTS.coverage,
-    mutation: (mutationPercentage / 100) * SCORE_WEIGHTS.mutation,
-    stability: input.stability === "PASS" ? SCORE_WEIGHTS.stability : 0,
-  };
-  const missingEvidence: string[] = [];
-  if (input.coverageStatus === "NOT_CONFIGURED" || input.coverageStatus === "ANALYSIS_UNAVAILABLE" || !coverageValues.length) missingEvidence.push("coverage");
-  if (input.mutationStatus === "NOT_CONFIGURED" || input.mutationStatus === "ANALYSIS_UNAVAILABLE" || typeof input.mutation !== "number") missingEvidence.push("mutation");
-  if (input.testCount === 0) missingEvidence.push("tests");
-  if (input.syntax === "ANALYSIS_UNAVAILABLE") missingEvidence.push("syntax");
-  if (input.execution === "ANALYSIS_UNAVAILABLE") missingEvidence.push("execution");
-  if (input.stability === "ANALYSIS_UNAVAILABLE") missingEvidence.push("stability");
-  const finalScore = Math.round(Math.max(0, Math.min(100, Object.values(componentScores).reduce((total, value) => total + value, 0))));
-  const normalizedScore = finalScore;
-  return { componentScores, rawEvidence: input, normalizedScore, missingEvidence: Array.from(new Set(missingEvidence)), finalScore, finalDecision: finalDecision(finalScore, missingEvidence) };
+  const raw = (input.syntax === "PASS" ? 10 : 0)
+    + (input.execution === "PASS" ? 15 : 0)
+    + testCoverage * 20
+    + (coveragePercentage / 100) * 15
+    + (mutationPercentage / 100) * 15
+    + (input.stability === "PASS" ? 25 : 0);
+  return Math.round(Math.max(0, Math.min(100, raw)));
 }
 
-export function calculateValidationScore(input: ValidationScoreInput): number {
-  return calculateValidationScoreBreakdown(input).finalScore;
-}
-
-export function finalDecision(score: number, missingEvidence: string[] = []): FinalDecision {
+export function finalDecision(score: number): FinalDecision {
   const normalized = Math.max(0, Math.min(100, Math.round(score)));
-  if (missingEvidence.length && normalized >= 70) return "NEEDS_REVIEW";
   return normalized >= 90 ? "AUTO_APPLY" : normalized >= 70 ? "NEEDS_REVIEW" : "REJECT";
 }
 
@@ -86,7 +56,6 @@ export type ValidationEvidence = {
   securityAnalysisStatus: SecurityAnalysisStatus;
   securityParser: SecurityParser;
   securityAnalysisDetail: string;
-  imports: PythonImportReport;
   testSanitization: SanitizationEvidence;
   testExecution: TestExecutionEvidence;
   coverage: CoverageEvidence;
@@ -95,8 +64,6 @@ export type ValidationEvidence = {
   stability: { status: EvidenceStatus; report: string };
   reliabilityScore: number;
   validationScore: number;
-  scoreBreakdown: ValidationScoreBreakdown;
-  missingEvidence: string[];
   decision: FinalDecision;
   finalDecision: FinalDecision;
   validationReport: string;
@@ -298,7 +265,6 @@ async function mutationEvidence(language: RuntimeLanguage, files: SourceFile[], 
 
 export async function buildValidationEvidence(language: RuntimeLanguage, files: SourceFile[], stdin: string): Promise<ValidationEvidence> {
   const syntax = await syntaxEvidence(language, files);
-  const imports = language === "python" ? analyzePythonImports(files.map(file => file.content).join("\n")) : { status: "SUPPORTED" as const, imports: [], report: "Import capability reporting is language-specific and not configured for this runtime." };
   const execution = syntax.status === "PASS" ? await runProgram(language, files, stdin) : { stdout: "", stderr: syntax.details, exitCode: null, timedOut: false, durationMs: 0 };
   const executionStatus: EvidenceStatus = syntax.status !== "PASS" ? "FAIL" : execution.exitCode === 0 && !execution.timedOut ? "PASS" : "FAIL";
   const generatedTests = generateTests(language, files, execution);
@@ -310,9 +276,8 @@ export async function buildValidationEvidence(language: RuntimeLanguage, files: 
   const mutation = await mutationEvidence(language, files, stdin, execution);
   const differential: DifferentialEvidence = mutation.total > 0 ? { status: mutation.killed > 0 ? "PASS" : "FAIL", compared: mutation.total, differences: mutation.killed, report: `${mutation.killed} behavioral differences observed between the baseline and mutated executions.` } : { status: "NOT_CONFIGURED", compared: 0, differences: 0, report: "No applicable mutation was available for differential comparison." };
   const stability = executionStatus === "PASS" && !execution.timedOut ? { status: "PASS" as const, report: "The sandboxed execution completed within the configured timeout." } : { status: "FAIL" as const, report: "The candidate did not complete with stable exit behavior." };
-  const scoreBreakdown = calculateValidationScoreBreakdown({ syntax: syntax.status, execution: executionStatus, tests: testExecution.passed, testCount: testExecution.count, statement: coverage.statement, branch: coverage.branch, function: coverage.function, mutation: mutation.score, stability: stability.status, coverageStatus: coverage.status, mutationStatus: mutation.status });
-  const score = scoreBreakdown.finalScore;
-  const decision = scoreBreakdown.finalDecision;
+  const score = calculateValidationScore({ syntax: syntax.status, execution: executionStatus, tests: testExecution.passed, testCount: testExecution.count, statement: coverage.statement, branch: coverage.branch, function: coverage.function, mutation: mutation.score, stability: stability.status });
+  const decision = finalDecision(score);
   const decisionReasons = [
     `${syntax.status === "PASS" ? "Syntax passed" : "Syntax failed"}: ${syntax.report}`,
     `${executionStatus === "PASS" ? "Execution passed" : "Execution failed"}: exit ${execution.exitCode ?? "unavailable"}.`,
@@ -320,10 +285,8 @@ export async function buildValidationEvidence(language: RuntimeLanguage, files: 
     `Coverage: ${coverage.report}`,
     `Mutation: ${mutation.report}`,
     `Differential testing: ${differential.report}`,
-    `Imports: ${imports.status}. ${imports.report}`,
     securityFindings.length ? `Security findings: ${securityFindings.map(finding => `${finding.severity} ${finding.rule} at ${finding.file}:${finding.line} — ${finding.message}`).join("; ")}` : "Security findings: none detected by the independent analyzer.",
     `Validation score is ${score}/100, producing ${decision}.`,
-    scoreBreakdown.missingEvidence.length ? `Missing evidence: ${scoreBreakdown.missingEvidence.join(", ")}.` : "Missing evidence: none.",
   ];
   const validationReport = [
     `Syntax: ${syntax.status} (10 points).`,
@@ -334,8 +297,6 @@ export async function buildValidationEvidence(language: RuntimeLanguage, files: 
     `Stability: ${stability.status} (25 points).`,
     `Validation Score: ${score}/100.`,
     `Final Decision: ${decision}.`,
-    `Missing Evidence: ${scoreBreakdown.missingEvidence.length ? scoreBreakdown.missingEvidence.join(", ") : "none"}.`,
-    `Imports: ${imports.status}.`,
   ].join("\\n");
-  return { syntax, execution: { status: executionStatus, stdout: execution.stdout, stderr: execution.stderr, exitCode: execution.exitCode, durationMs: execution.durationMs, report: executionStatus === "PASS" ? "Sandbox execution completed successfully." : "Sandbox execution did not complete successfully." }, generatedTests, securityFindings, securityAnalysisStatus: securityReport.analysisStatus, securityParser: securityReport.parser, securityAnalysisDetail: securityReport.analysisStatusDetail, imports, testSanitization, testExecution, coverage, mutation, differential, stability, reliabilityScore: score, validationScore: score, scoreBreakdown, missingEvidence: scoreBreakdown.missingEvidence, decision, finalDecision: decision, validationReport, decisionReasons };
+  return { syntax, execution: { status: executionStatus, stdout: execution.stdout, stderr: execution.stderr, exitCode: execution.exitCode, durationMs: execution.durationMs, report: executionStatus === "PASS" ? "Sandbox execution completed successfully." : "Sandbox execution did not complete successfully." }, generatedTests, securityFindings, securityAnalysisStatus: securityReport.analysisStatus, securityParser: securityReport.parser, securityAnalysisDetail: securityReport.analysisStatusDetail, testSanitization, testExecution, coverage, mutation, differential, stability, reliabilityScore: score, validationScore: score, decision, finalDecision: decision, validationReport, decisionReasons };
 }

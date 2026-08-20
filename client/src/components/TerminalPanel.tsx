@@ -82,7 +82,7 @@ export function TerminalPanel({ output, status, running, onInput, onClear, onSto
       return;
     }
     const delta = output.startsWith(previousOutput.current) ? output.slice(previousOutput.current.length) : output;
-    if (delta) terminal.write(delta);
+    if (delta) terminal.write(delta.replaceAll("\n", "\r\n"));
     previousOutput.current = output;
   }, [output]);
 

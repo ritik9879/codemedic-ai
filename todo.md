@@ -639,25 +639,9 @@
 - [x] Verify the editor, terminal, compiler, and deployed workspace behavior
 - [x] Save the verified shell-command guidance checkpoint
 
-## Architecture Hardening From Attached Requirements
+## Final Gap 1 — Real PTY C/C++ Verification
 
-- [x] Audit terminal byte-stream, PTY lifecycle, authoritative states, cleanup, control keys, resize, stale socket, duplicate start, and orphan-process behavior
-- [x] Add tests first for Ctrl+C, Ctrl+D, backspace, arrow keys, tab, history, terminal resize, disconnect, duplicate start, stale socket, timeout, and cleanup
-- [x] Harden the PTY terminal without blind CR/LF normalization and expose backend-authoritative lifecycle states
-- [x] Audit and unify compiler and interactive execution abstractions, policies, resource limits, cleanup, and import capability reporting
-- [x] Add explicit supported, unavailable, and blocked import evidence for Python standard-library imports
-- [x] Audit validation evidence and scoring so missing or unavailable evidence is never converted into PASS or FAIL incorrectly
-- [x] Implement one authoritative deterministic validation score with raw evidence, component scores, normalized score, missing evidence, and final score
-- [x] Preserve independent validation and security scores and deterministic backend-controlled final decisions with exact reasons
-- [x] Add the attached Python, C, C++, import, compilation, runtime, terminal lifecycle, and cleanup integration tests
-- [x] Run the complete suite, document remaining limitations, and save the verified architecture-hardening checkpoint
-
-## Final Terminal + Compiler Architecture Fix
-
-- [x] Audit every current execution path, including PTY, pipe runner, compiler adapters, terminal WebSocket, and session lifecycle
-- [x] Add real integration tests first for Python input, C scanf, C++ cin, imports, stdout, stderr, Ctrl+C, Ctrl+D, timeout, cleanup, disconnect, restart, Compile & Run, and duplicate execution
-- [x] Ensure all interactive programs use the PTY execution adapter and remove/refactor duplicate interactive pipe execution
-- [x] Preserve raw Xterm/PTY input and output semantics, including control characters, escape sequences, resize, and stderr
-- [x] Harden authoritative lifecycle, process-group cleanup, timeout, disconnect, duplicate-session, and stale-socket behavior
-- [x] Measure actual startup, compilation, first-output, input-to-output, and cleanup latency without fabricated benchmark values
-- [x] Run the complete terminal/compiler suite, TypeScript, build, and live verification; save the scoped checkpoint
+- [x] Add real end-to-end WebSocket PTY test for the specified C scanf/printf program, waiting for its prompt and sending `Ritik\n`
+- [x] Add real end-to-end WebSocket PTY test for the specified C++ cin/cout program, waiting for its prompt and sending `Ritik\n`
+- [x] Run the focused tests and capture actual C/C++ terminal output
+- [x] Report C PTY and C++ PTY PASS/FAIL with captured output
