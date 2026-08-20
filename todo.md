@@ -645,3 +645,13 @@
 - [x] Add real end-to-end WebSocket PTY test for the specified C++ cin/cout program, waiting for its prompt and sending `Ritik\n`
 - [x] Run the focused tests and capture actual C/C++ terminal output
 - [x] Report C PTY and C++ PTY PASS/FAIL with captured output
+
+## Final Gap 2 — OS Process Cleanup Verification
+
+- [x] Add real OS-level process and descendant inspection helpers for cleanup assertions
+- [x] Add normal-exit cleanup test with captured PID and process-table absence assertion
+- [x] Add Ctrl+C cleanup test with captured PID and process-table absence assertion
+- [x] Add timeout cleanup test with captured PID and process-table absence assertion
+- [x] Add manual-stop cleanup test with captured PID and process-table absence assertion
+- [x] Add WebSocket-disconnect cleanup test with captured PID and process-table absence assertion
+- [x] Run the cleanup suite and report actual PIDs and OS-level results without claiming unsupported zero-orphan guarantees

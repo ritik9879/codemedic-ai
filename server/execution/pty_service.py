@@ -228,7 +228,7 @@ async def terminal_socket(websocket: WebSocket) -> None:
                 finalized = False
                 session = PtySession.start(command, args, asyncio.get_running_loop())
                 local_session = session
-                await _send(websocket, {"type": "started"})
+                await _send(websocket, {"type": "started", "pid": local_session.pid})
                 await _send(websocket, {"type": "ready"})
                 stream_tasks = [
                     asyncio.create_task(_stream_fd(websocket, local_session, local_session.master_fd, "stdout")),
@@ -268,6 +268,8 @@ async def terminal_socket(websocket: WebSocket) -> None:
         for task in stream_tasks:
             task.cancel()
         if session is not None:
+            local_session = session
             await stop_active()
-            session.close()
+            await local_session.wait()
+            local_session.close()
             session = None

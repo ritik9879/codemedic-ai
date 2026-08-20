@@ -169,7 +169,7 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
         const event = JSON.parse(raw.toString()) as Record<string, unknown>;
         if (event.type === "connected") return;
         if (event.type === "starting") return emit(socket, { type: "compiling", timeoutMs: event.timeout_ms });
-        if (event.type === "started") { emit(socket, { type: "started", language: message.language }); return; }
+        if (event.type === "started") { emit(socket, { type: "started", language: message.language, pid: event.pid }); return; }
         if (event.type === "ready") { ready = true; emit(socket, { type: "ready", language: message.language }); flushInput(); return; }
         if (event.type === "stdin_delivered") return emit(socket, event);
         if (event.type === "exit") { emit(socket, event); void cleanup(); return; }
