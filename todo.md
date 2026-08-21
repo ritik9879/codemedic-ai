@@ -720,3 +720,23 @@
 - [x] Save and publish the verified Phase 3 checkpoint
 > Phase 3 architecture decision: Python is the first fully supported coverage/mutation language because coverage.py and Python AST are available in the existing environment. Other languages must return explicit NOT_AVAILABLE/NOT_SUPPORTED evidence unless reliable tooling is verified without changing compiler/runtime behavior.
 > Phase 3 safety decision: all mutation executions reuse runProgram and are bounded by maximum mutation count, per-mutation timeout, total duration, output size, and temporary-workspace cleanup. Coverage and mutation results are backend-authoritative and cannot be supplied by LLM or frontend input.
+
+## Phase 4 — Independent Security Analysis Engine
+
+- [x] Preserve frozen Phase 1, Phase 2, and Phase 3 contracts and execution architecture
+- [x] Strengthen backend-owned SecurityResult with status, risk, scope, timing, and engine metadata
+- [x] Add deterministic SecurityFinding IDs, categories, severity, confidence, locations, evidence, and remediation
+- [x] Extend reliable language-aware static security rules without treating comments or unrelated strings as findings
+- [x] Add redacted secret detection without exposing secrets in UI, logs, or stored evidence
+- [x] Add explicit scan scope, executed/unsupported rules, and completeness reporting
+- [x] Add deterministic severity/confidence and transparent security score breakdown
+- [x] Add security finding evidence and security regression comparison
+- [x] Integrate SecurityResult with the existing DecisionEngine without merging it into ValidationResult
+- [x] Add configurable security policy for critical/high/medium/low findings
+- [x] Add backend security workflow/API coverage while keeping frontend results read-only
+- [x] Add real security fixtures and tests for safe code, dangerous constructs, secrets, false-positive controls, unsupported checks, regression, and authority boundaries
+- [x] Run focused Phase 4 tests, Phase 1–3 tests, full regression, strict TypeScript, and production build (Phase 4 suite 15/15; full serial regression 57 files/232 tests; TypeScript and build passed)
+- [x] Document actual supported rules, limitations, and verification results (parser-aware Python/C/C++/JavaScript/TypeScript behavior preserved; dependency database and runtime signals remain explicit unavailable categories)
+- [x] Save and publish the verified Phase 4 checkpoint
+> Phase 4 architecture decision: extend the existing parser-aware analyzer rather than replacing it. Preserve its language dispatch and explicit unavailable/parsing-failure behavior, then adapt its findings into a strict backend-owned SecurityResult.
+> Phase 4 safety decision: static analysis operates on source artifacts only; secret evidence is redacted; no arbitrary source execution is introduced; all scanner subprocesses remain bounded and temporary workspaces are cleaned.

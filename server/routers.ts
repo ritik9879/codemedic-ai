@@ -21,7 +21,8 @@ import type { LanguageId } from "../shared/languageCapabilities";
 import { buildTestCase, runTestSuiteWithRuntime, suiteToValidationEvidence, type Assertion, type TestPriority, type TestType, type TestTrustLevel } from "./validation/testEngine";
 import { runCoverageEngine, coverageResultToValidationEvidence } from "./validation/coverageEngine";
 import { runMutationEngine, mutationResultToValidationEvidence } from "./validation/mutationEngine";
-import { buildValidationResult } from "./validation/contracts";
+import { buildValidationResult, createDecision } from "./validation/contracts";
+import { analyzeIndependentSecurity, securityResultToValidationEvidence, toDecisionSecurityResult } from "./security/engine";
 
 const language = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
@@ -100,6 +101,14 @@ export const appRouter = router({
       await db.delete(repairFiles).where(eq(repairFiles.sessionId, input.sessionId));
       await db.insert(repairFiles).values(input.files.map(file => ({ sessionId: input.sessionId, path: file.path, content: file.content, language: file.language ?? input.language, isActive: file.path === (input.activePath ?? input.files[0].path) ? 1 : 0 })));
       return getOwnedSessionBundle(ctx.user.id, input.sessionId);
+    }),
+    securityAnalyzeIndependent: protectedProcedure.input(z.object({ language, files: fileListInput })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
+      const sourceContext = input.files.map(file => ({ path: file.path, content: file.content }));
+      const security = await analyzeIndependentSecurity(sourceContext, input.language);
+      const validation = buildValidationResult({ validationRunId: `vr_security_${Date.now()}`, language: input.language, validatorVersion: "phase4-security", evidence: securityResultToValidationEvidence(security) });
+      const decision = createDecision(validation, toDecisionSecurityResult(security));
+      return { security, evidence: securityResultToValidationEvidence(security), validation, decision };
     }),
     securityAnalyze: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), files: fileListInput })).mutation(async ({ ctx, input }) => {
       admitUserRequest(ctx.user.id);
