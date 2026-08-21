@@ -3,6 +3,7 @@ import { repairCodeWithFallback, type RepairModel, type RepairOutput } from "../
 import { buildValidationEvidence } from "../validation/evidence";
 import { analyzeSecurityReport, type SecurityReport } from "../security/analyzer";
 import type { LanguageId } from "../../shared/languageCapabilities";
+import { buildValidationResult, createDecision, type ValidationEvidenceItem } from "../validation/contracts";
 
 type ValidationEvidence = Awaited<ReturnType<typeof buildValidationEvidence>>;
 
@@ -53,9 +54,26 @@ function normalizeDecision(value: unknown): IntegratedFinalReport["finalDecision
   return "REJECT";
 }
 
-function decide(evidence: ValidationEvidence, security: SecurityReport) {
-  if (security.riskLevel === "CRITICAL" || security.findings.some(finding => finding.severity === "CRITICAL")) return "REJECT" as const;
-  return normalizeDecision((evidence as ValidationEvidence & { finalDecision?: unknown }).finalDecision ?? (evidence as ValidationEvidence & { decision?: unknown }).decision);
+function decide(evidence: ValidationEvidence, security: SecurityReport, language: RuntimeLanguage) {
+  if (!evidence.syntax || !evidence.execution || !evidence.testExecution || !evidence.coverage || !evidence.mutation || !evidence.differential) {
+    if (security.riskLevel === "CRITICAL" || security.findings.some(finding => finding.severity === "CRITICAL")) return "REJECT" as const;
+    return normalizeDecision((evidence as ValidationEvidence & { finalDecision?: unknown }).finalDecision ?? (evidence as ValidationEvidence & { decision?: unknown }).decision);
+  }
+  const status = (value: string): "PASS" | "FAIL" | "NOT_CONFIGURED" | "ERROR" => value === "PASS" ? "PASS" : value === "FAIL" ? "FAIL" : value === "ERROR" ? "ERROR" : "NOT_CONFIGURED";
+  const evidenceItems: ValidationEvidenceItem[] = [
+    { evidenceType: "syntax", status: status(evidence.syntax.status), details: evidence.syntax.details, observedAt: Date.now(), reproducibleId: "legacy-syntax" },
+    { evidenceType: "compilation", status: language === "c" || language === "cpp" ? status(evidence.syntax.status) : "NOT_CONFIGURED", details: "Compilation is represented by the language-specific backend syntax/compile stage.", observedAt: Date.now(), reproducibleId: "legacy-compilation" },
+    { evidenceType: "execution", status: status(evidence.execution.status), details: evidence.execution.report, observedAt: Date.now(), reproducibleId: "legacy-execution" },
+    { evidenceType: "tests", status: status(evidence.testExecution.status), details: evidence.testExecution.logs, observedAt: Date.now(), reproducibleId: "legacy-tests" },
+    { evidenceType: "regression", status: "NOT_CONFIGURED", details: "Regression evidence is not configured in the integrated workflow boundary.", observedAt: Date.now(), reproducibleId: "legacy-regression" },
+    { evidenceType: "coverage", status: status(evidence.coverage.status), details: evidence.coverage.report, observedAt: Date.now(), reproducibleId: "legacy-coverage" },
+    { evidenceType: "mutation", status: status(evidence.mutation.status), details: evidence.mutation.report, observedAt: Date.now(), reproducibleId: "legacy-mutation" },
+    { evidenceType: "differential", status: status(evidence.differential.status), details: evidence.differential.report, observedAt: Date.now(), reproducibleId: "legacy-differential" },
+  ];
+  const validation = buildValidationResult({ validationRunId: `workflow-validation-${Date.now()}`, language, validatorVersion: "phase1", evidence: evidenceItems });
+  const securityResult = { securityRunId: `workflow-security-${Date.now()}`, score: security.score, riskLevel: security.riskLevel, findings: security.findings.map(finding => ({ severity: finding.severity, rule: finding.rule, detail: finding.message })) };
+  const decision = createDecision(validation, securityResult);
+  return decision.decision === "ACCEPT" ? "AUTO_APPLY" as const : decision.decision === "NEEDS_REVIEW" ? "NEEDS_REVIEW" as const : "REJECT" as const;
 }
 
 export async function runIntegratedWorkflow(input: WorkflowInput, dependencies: WorkflowDependencies = {}): Promise<IntegratedWorkflowResult> {
@@ -68,7 +86,7 @@ export async function runIntegratedWorkflow(input: WorkflowInput, dependencies: 
   const repaired = await repair(input);
   const evidence = await validate(input.language, repaired.repairedFiles, input.stdin);
   const security = await securityAnalyze(repaired.repairedFiles, input.language as Parameters<typeof analyzeSecurityReport>[1]);
-  const finalDecision = decide(evidence, security);
+  const finalDecision = decide(evidence, security, input.language);
   const repairedExecution = (evidence as ValidationEvidence & { execution?: ExecutionResult }).execution ?? await execute(input.language, repaired.repairedFiles, input.stdin);
   const generatedTests = fileText(((evidence as any).generatedTests?.files ?? []) as SourceFile[]);
   const testOutput = String((evidence as any).testExecution?.output ?? (evidence as any).testExecution?.logs ?? "");

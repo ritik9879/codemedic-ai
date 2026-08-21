@@ -49,6 +49,9 @@ export type CoverageEvidence = { status: EvidenceStatus; statement: number | nul
 export type MutationEvidence = { status: EvidenceStatus; total: number; killed: number; score: number | null; report: string; mutants: string[] };
 export type DifferentialEvidence = { status: EvidenceStatus; compared: number; differences: number; report: string };
 export type ValidationEvidence = {
+  validationRunId: string;
+  validatorVersion: string;
+  timestamp: number;
   syntax: { status: EvidenceStatus; report: string; details: string };
   execution: { status: EvidenceStatus; stdout: string; stderr: string; exitCode: number | null; durationMs: number; report: string };
   generatedTests: GeneratedTestsEvidence;
@@ -298,5 +301,9 @@ export async function buildValidationEvidence(language: RuntimeLanguage, files: 
     `Validation Score: ${score}/100.`,
     `Final Decision: ${decision}.`,
   ].join("\\n");
-  return { syntax, execution: { status: executionStatus, stdout: execution.stdout, stderr: execution.stderr, exitCode: execution.exitCode, durationMs: execution.durationMs, report: executionStatus === "PASS" ? "Sandbox execution completed successfully." : "Sandbox execution did not complete successfully." }, generatedTests, securityFindings, securityAnalysisStatus: securityReport.analysisStatus, securityParser: securityReport.parser, securityAnalysisDetail: securityReport.analysisStatusDetail, testSanitization, testExecution, coverage, mutation, differential, stability, reliabilityScore: score, validationScore: score, decision, finalDecision: decision, validationReport, decisionReasons };
+  const fingerprintInput = `${language}\n${files.map(file => `${file.path}\n${file.content}`).join("\n")}\n${stdin}`;
+  let fingerprint = 2166136261;
+  for (let index = 0; index < fingerprintInput.length; index += 1) fingerprint = Math.imul(fingerprint ^ fingerprintInput.charCodeAt(index), 16777619);
+  const stableFingerprint = (fingerprint >>> 0).toString(16).padStart(8, "0");
+  return { validationRunId: `legacy_vr_${stableFingerprint}`, validatorVersion: "legacy-phase1-adapter", timestamp: 0, syntax, execution: { status: executionStatus, stdout: execution.stdout, stderr: execution.stderr, exitCode: execution.exitCode, durationMs: execution.durationMs, report: executionStatus === "PASS" ? "Sandbox execution completed successfully." : "Sandbox execution did not complete successfully." }, generatedTests, securityFindings, securityAnalysisStatus: securityReport.analysisStatus, securityParser: securityReport.parser, securityAnalysisDetail: securityReport.analysisStatusDetail, testSanitization, testExecution, coverage, mutation, differential, stability, reliabilityScore: score, validationScore: score, decision, finalDecision: decision, validationReport, decisionReasons };
 }

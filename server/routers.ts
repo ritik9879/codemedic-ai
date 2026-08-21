@@ -10,6 +10,7 @@ import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
 import { buildValidationEvidence } from "./validation/evidence";
+import { runValidationEngine } from "./validation/engine";
 import { validateBasic } from "./validation/basic";
 import { analyzeSecurityReport } from "./security/analyzer";
 import { compareProjectVersions, createProject, createProjectVersion, deleteProject, duplicateProject, getLatestProjectRecovery, getOwnedProject, getOwnedProjectBundle, getProjectHistory, listOwnedProjects, recoverLatestProject, renameProject, restoreProjectVersion, saveProject, saveProjectRecovery, searchOwnedProjects, type ProjectFileInput } from "./project";
@@ -98,6 +99,34 @@ export const appRouter = router({
       admitUserRequest(ctx.user.id);
       const result = await validateBasic(input.language, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
       console.log(JSON.stringify(createStructuredLog("INFO", "validation.basic.completed", { language: input.language, syntax: result.syntax.status, execution: result.execution.status, returnCode: result.execution.returnCode })));
+      return result;
+    }),
+    validateIndependent: protectedProcedure.input(z.object({ language, files: fileListInput, stdin: z.string().max(20_000).default(""), testConfiguration: z.record(z.string(), z.unknown()).default({}), executionConfiguration: z.record(z.string(), z.unknown()).default({}), validationConfiguration: z.record(z.string(), z.unknown()).default({}) })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
+      const result = await runValidationEngine({ originalCode: input.files.map(file => file.content).join("\\n"), repairedCode: input.files.map(file => file.content).join("\\n"), language: input.language, testConfiguration: input.testConfiguration, executionConfiguration: { ...input.executionConfiguration, stdin: input.stdin }, validationConfiguration: input.validationConfiguration }, {
+        validatorVersion: "phase1",
+        observe: async request => {
+          const legacy = await buildValidationEvidence(request.language as RuntimeLanguage, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
+          const mapStatus = (status: string): "PASS" | "FAIL" | "NOT_CONFIGURED" | "ERROR" => status === "PASS" ? "PASS" : status === "FAIL" ? "FAIL" : status === "ERROR" ? "ERROR" : "NOT_CONFIGURED";
+          const testStatus = mapStatus(legacy.testExecution.status);
+          const coverageStatus = mapStatus(legacy.coverage.status);
+          const mutationStatus = mapStatus(legacy.mutation.status);
+          const differentialStatus = mapStatus(legacy.differential.status);
+          const syntaxStatus = mapStatus(legacy.syntax.status);
+          const executionStatus = mapStatus(legacy.execution.status);
+          const compilationStatus = ["c", "cpp"].includes(request.language) ? syntaxStatus : "NOT_CONFIGURED" as const;
+          return {
+            syntax: { status: syntaxStatus, details: legacy.syntax.details },
+            compilation: { status: compilationStatus, details: compilationStatus === "NOT_CONFIGURED" ? "Compilation is not a separate configured stage for this language." : legacy.syntax.report },
+            execution: { status: executionStatus, details: legacy.execution.report },
+            tests: { status: testStatus, details: legacy.testExecution.logs },
+            regression: { status: "NOT_CONFIGURED" as const, details: "Regression suite integration is not configured in this request boundary." },
+            differential: { status: differentialStatus, details: legacy.differential.report },
+            coverage: { status: coverageStatus, details: legacy.coverage.report },
+            mutation: { status: mutationStatus, details: legacy.mutation.report },
+          };
+        },
+      });
       return result;
     }),
     validate: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), projectId: z.number().int().positive().optional(), files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {

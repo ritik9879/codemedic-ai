@@ -663,3 +663,20 @@
 - [x] Compute minimum, average, median, and maximum from observed samples
 - [x] Remove all temporary benchmark code and artifacts
 - [x] Report measured results and state clearly whether any target is proven
+
+## Groq Credential 403 Diagnosis
+
+- [x] Inspect the failing Groq credential test and endpoint/environment-variable metadata without exposing the API key
+- [x] Run safe redacted provider diagnostics without modifying credentials
+- [x] Classify the 403 and report production impact, terminal/compiler impact, and recommended fix
+
+## Validation Engine Phase 1 — Independent Architecture
+
+- [x] Audit existing repair proposal, validation pipeline, security result, scoring, decision, API, and audit-trail boundaries
+- [x] Freeze terminal, PTY, WebSocket terminal, compiler adapters, process execution, security UI, dashboard UI, LLM repair implementation, and unrelated APIs
+- [x] Define strict repair proposal, ValidationRequest, ValidationEvidence, ValidationResult, deterministic score, DecisionEngine, and audit contracts
+- [x] Implement backend-only deterministic validation result and score generation with explicit unavailable evidence
+- [x] Keep SecurityResult separate from ValidationResult and ValidationScore
+- [x] Add unit and integration tests proving LLM output cannot set validation status, score, or final decision
+- [ ] Run validation-focused tests, full regression, TypeScript, and production build
+- [x] Document Phase 1 limitations without claiming research-grade validation
