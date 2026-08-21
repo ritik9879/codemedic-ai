@@ -678,5 +678,5 @@
 - [x] Implement backend-only deterministic validation result and score generation with explicit unavailable evidence
 - [x] Keep SecurityResult separate from ValidationResult and ValidationScore
 - [x] Add unit and integration tests proving LLM output cannot set validation status, score, or final decision
-- [ ] Run validation-focused tests, full regression, TypeScript, and production build
+- [x] Run validation-focused tests, full regression, TypeScript, and production build
 - [x] Document Phase 1 limitations without claiming research-grade validation
