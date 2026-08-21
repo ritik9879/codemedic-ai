@@ -758,3 +758,20 @@
 - [x] Save and publish the verified Phase 5 checkpoint
 > Phase 5 architecture decision: create a new deterministic decision module around existing frozen evidence producers. The legacy ValidationResult and DecisionResult remain compatibility projections; no terminal, compiler, test, coverage, mutation, or security engine is redesigned.
 > Phase 5 scoring decision: weights, thresholds, blocking policy, and methodology versions are explicit configuration. Missing, unavailable, inconclusive, and error evidence never becomes PASS and cannot produce ACCEPT when required gates are unresolved.
+
+## Phase 6 — Professional Read-Only Validation Report
+
+- [x] Preserve frozen Phase 1–5 backend engines, contracts, and decision authority
+- [x] Add a typed read-only Validation Report model and response-shape guards
+- [x] Render backend ValidationDecisionResult header, score, risk, decision, methodology, and policy versions
+- [x] Render backend category breakdown and acceptance gates without frontend formulas
+- [x] Render risk factors, blocking factors, security findings, and redacted evidence
+- [x] Render functional tests, regression, coverage, mutation, compilation, execution, and evidence limitations
+- [x] Handle missing fields, unknown enums, partial results, null evidence, and API errors as UNKNOWN/NOT_AVAILABLE/ERROR
+- [x] Add a professional responsive expandable report surface without editable authoritative fields
+- [x] Wire the existing validationDecision API only; do not create duplicate scoring endpoints
+- [x] Add frontend tests for decision states, evidence states, read-only authority, and safe partial responses
+- [x] Run Phase 6 tests, Phase 1–5 tests, full regression, strict TypeScript, and production build (focused 8/8; full regression 58 files/240 tests; TypeScript and build passed)
+- [x] Document actual UI limitations and backend authority guarantees
+- [x] Save and publish the verified Phase 6 checkpoint
+> Phase 6 architecture decision: the report is a read-only presentation layer over the existing backend ValidationDecisionResult. It performs response validation and formatting only; it never calculates score, risk, gates, or decision.
