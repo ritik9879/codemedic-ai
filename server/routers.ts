@@ -18,10 +18,20 @@ import { getDashboardAnalytics } from "./operations/analyticsService";
 import { createStructuredLog } from "./operations/monitoring";
 import { runIntegratedWorkflow } from "./workflow/integrated";
 import type { LanguageId } from "../shared/languageCapabilities";
+import { buildTestCase, runTestSuiteWithRuntime, suiteToValidationEvidence, type Assertion, type TestPriority, type TestType, type TestTrustLevel } from "./validation/testEngine";
 
 const language = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
 const basicLanguage = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
+const testAssertion = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("EXACT_OUTPUT"), expected: z.string() }),
+  z.object({ type: z.literal("CONTAINS_OUTPUT"), expected: z.string() }),
+  z.object({ type: z.literal("REGEX_OUTPUT"), expected: z.string() }),
+  z.object({ type: z.literal("EXIT_CODE"), expected: z.number().int() }),
+  z.object({ type: z.literal("STDERR"), expected: z.string() }),
+  z.object({ type: z.literal("TIMEOUT"), expected: z.boolean() }),
+]);
+const testCaseInput = z.object({ name: z.string().min(1).max(160), description: z.string().min(1).max(1000), input: z.string().max(64_000), expectedOutput: z.string().max(1_000_000), expectedError: z.string().max(1_000_000), assertions: z.array(testAssertion).min(1).max(20), timeout: z.number().int().min(100).max(120_000), testType: z.enum(["FUNCTIONAL", "REGRESSION", "EDGE_CASE", "NEGATIVE", "SECURITY", "DIFFERENTIAL"]), priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]), trustLevel: z.enum(["AUTHORITATIVE_TEST", "LLM_PROPOSED_TEST"]).default("AUTHORITATIVE_TEST") });
 
 export function isSafeFilePath(path: string) { return /^[\w./-]+$/.test(path) && !path.includes(".."); }
 const fileInput = z.object({ path: z.string().min(1).max(240).refine(isSafeFilePath, "Invalid or unsafe file path"), content: z.string().max(100_000), language: z.string().optional() });
@@ -100,6 +110,13 @@ export const appRouter = router({
       const result = await validateBasic(input.language, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);
       console.log(JSON.stringify(createStructuredLog("INFO", "validation.basic.completed", { language: input.language, syntax: result.syntax.status, execution: result.execution.status, returnCode: result.execution.returnCode })));
       return result;
+    }),
+    runTestSuite: protectedProcedure.input(z.object({ language, files: fileListInput, testCases: z.array(testCaseInput).min(1).max(100) })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
+      const sourceContext = input.files.map(file => ({ path: file.path, content: file.content, language: file.language }));
+      const tests = input.testCases.map(test => buildTestCase({ ...test, language: input.language, sourceContext, assertions: test.assertions as Assertion[], testType: test.testType as TestType, priority: test.priority as TestPriority, trustLevel: test.trustLevel as TestTrustLevel }));
+      const suite = await runTestSuiteWithRuntime(tests);
+      return { suite, evidence: suiteToValidationEvidence(suite) };
     }),
     validateIndependent: protectedProcedure.input(z.object({ language, files: fileListInput, stdin: z.string().max(20_000).default(""), testConfiguration: z.record(z.string(), z.unknown()).default({}), executionConfiguration: z.record(z.string(), z.unknown()).default({}), validationConfiguration: z.record(z.string(), z.unknown()).default({}) })).mutation(async ({ ctx, input }) => {
       admitUserRequest(ctx.user.id);

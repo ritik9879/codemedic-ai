@@ -689,3 +689,16 @@
 - [x] Restore only required sandbox/test environment configuration if confirmed necessary
 - [x] Rerun PTY-focused, validation, contract, full regression, TypeScript, and production-build checks
 - [x] Produce the exact restoration report with files changed and architecture confirmation
+
+## Phase 2 — Test Case & Regression Validation Engine
+
+- [x] Audit existing test generation, execution, assertion, regression, and validation integration paths
+- [x] Freeze Phase 1 ValidationRequest, ValidationResult, ValidationEngine, scoring, DecisionEngine, SecurityResult, terminal, compiler, PTY, and WebSocket architecture
+- [x] Define strict TestCase, assertion, TestExecutionResult, TestResult, TestSuiteResult, RegressionComparison, and trust-level contracts
+- [x] Implement deterministic exact, contains, regex, exit-code, stderr, and timeout assertions
+- [x] Implement isolated test execution through existing execution infrastructure
+- [x] Implement baseline-versus-repaired comparison and deterministic regression classification
+- [x] Generate backend-authoritative test evidence and integrate it with Phase 1 ValidationEvidence without redesigning ValidationResult
+- [x] Add critical unit and real-code integration tests, including LLM-proposal and unexecuted-test trust boundaries
+- [x] Rerun 24 PTY, 22 validation, 7 contract, 206 full regression, TypeScript, and production-build checks (actual final run: 55 files, 218 tests passed; TypeScript and production build passed)
+- [x] Document remaining Phase 2 limitations and publish only if actual acceptance criteria pass (backend runTestSuite procedure added; no frontend panel redesign or unsupported-language execution was introduced)
