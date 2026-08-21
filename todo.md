@@ -680,3 +680,12 @@
 - [x] Add unit and integration tests proving LLM output cannot set validation status, score, or final decision
 - [x] Run validation-focused tests, full regression, TypeScript, and production build
 - [x] Document Phase 1 limitations without claiming research-grade validation
+
+## Regression Restoration — Frozen PTY Runtime
+
+- [x] Enumerate all 15 current PTY failures with exact test names, locations, and errors
+- [x] Compare current failures with prior checkpoint evidence without assuming causality
+- [x] Diagnose PTY/runtime prerequisites only, without changing product code or tests
+- [x] Restore only required sandbox/test environment configuration if confirmed necessary
+- [x] Rerun PTY-focused, validation, contract, full regression, TypeScript, and production-build checks
+- [x] Produce the exact restoration report with files changed and architecture confirmation
