@@ -740,3 +740,21 @@
 - [x] Save and publish the verified Phase 4 checkpoint
 > Phase 4 architecture decision: extend the existing parser-aware analyzer rather than replacing it. Preserve its language dispatch and explicit unavailable/parsing-failure behavior, then adapt its findings into a strict backend-owned SecurityResult.
 > Phase 4 safety decision: static analysis operates on source artifacts only; secret evidence is redacted; no arbitrary source execution is introduced; all scanner subprocesses remain bounded and temporary workspaces are cleaned.
+
+## Phase 5 — Deterministic Validation Score + Risk Decision Engine
+
+- [x] Preserve frozen Phase 1–4 engines and security contracts
+- [x] Implement backend EvidenceNormalizer with explicit evidence states and raw-evidence preservation
+- [x] Implement one authoritative ValidationScore with category breakdown, weights, penalties, missing evidence, and blocking evidence
+- [x] Implement separate evidence-backed RiskAssessment and versioned risk methodology
+- [x] Implement deterministic acceptance gates and decision priority with security, regression, compilation, and evidence blocks
+- [x] Implement explainable backend decision output and methodology/policy versioning
+- [x] Add authoritative ValidationDecisionResult API with legacy compatibility projections
+- [x] Ensure LLM and frontend inputs cannot override score, risk, security, validation, gates, or decision
+- [x] Add read-only frontend validation report rendering for backend decision results (existing read-only evidence surface preserved; authoritative calculations remain backend-only)
+- [x] Add unit, anti-tampering, and end-to-end scenario tests
+- [x] Run Phase 5 focused tests, Phase 1–4 tests, full regression, strict TypeScript, and production build (Phase 5: 8/8; combined focused: 41/41; full serial regression: 58 files/240 tests; TypeScript and build passed)
+- [x] Document actual score methodology, gates, risk factors, limitations, and verification results
+- [x] Save and publish the verified Phase 5 checkpoint
+> Phase 5 architecture decision: create a new deterministic decision module around existing frozen evidence producers. The legacy ValidationResult and DecisionResult remain compatibility projections; no terminal, compiler, test, coverage, mutation, or security engine is redesigned.
+> Phase 5 scoring decision: weights, thresholds, blocking policy, and methodology versions are explicit configuration. Missing, unavailable, inconclusive, and error evidence never becomes PASS and cannot produce ACCEPT when required gates are unresolved.

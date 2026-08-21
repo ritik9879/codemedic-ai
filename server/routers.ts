@@ -23,6 +23,7 @@ import { runCoverageEngine, coverageResultToValidationEvidence } from "./validat
 import { runMutationEngine, mutationResultToValidationEvidence } from "./validation/mutationEngine";
 import { buildValidationResult, createDecision } from "./validation/contracts";
 import { analyzeIndependentSecurity, securityResultToValidationEvidence, toDecisionSecurityResult } from "./security/engine";
+import { buildValidationDecision, type DecisionPolicy } from "./validation/decisionEngine";
 
 const language = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
@@ -118,6 +119,23 @@ export const appRouter = router({
       console.log(JSON.stringify(createStructuredLog("INFO", "security.analysis.completed", { sessionId: input.sessionId, projectId: input.projectId ?? null, findings: report.findings.length, riskLevel: report.riskLevel })));
       if (input.projectId) { const db = await requireDb(); if (!await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); await db.insert(securityHistory).values({ projectId: input.projectId, userId: ctx.user.id, report }); }
       return report;
+    }),
+    validationDecision: protectedProcedure.input(z.object({ language, files: fileListInput, stdin: z.string().max(20_000).default(""), policy: z.object({ requiredEvidence: z.array(z.enum(["FUNCTIONAL", "COMPILATION", "EXECUTION", "REGRESSION", "COVERAGE", "MUTATION", "SECURITY"])).optional(), requiredScore: z.number().int().min(0).max(100).optional(), maximumAcceptableRisk: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(), blockCriticalSecurity: z.boolean().optional(), blockCompilationFailure: z.boolean().optional(), blockFunctionalFailure: z.boolean().optional(), blockRegressionFailure: z.boolean().optional() }).default({}) })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
+      const sourceContext = input.files.map(file => ({ path: file.path, content: file.content, language: file.language }));
+      const legacy = await buildValidationEvidence(input.language as RuntimeLanguage, sourceContext, input.stdin);
+      const security = await analyzeIndependentSecurity(input.files.map(file => ({ path: file.path, content: file.content })), input.language);
+      const evidence = [
+        { evidenceType: "syntax" as const, status: legacy.syntax.status, details: legacy.syntax.details, observedAt: legacy.timestamp, reproducibleId: `${legacy.validationRunId}_syntax` },
+        { evidenceType: "compilation" as const, status: input.language === "c" || input.language === "cpp" ? legacy.syntax.status : "NOT_CONFIGURED" as const, details: legacy.syntax.report, observedAt: legacy.timestamp, reproducibleId: `${legacy.validationRunId}_compilation` },
+        { evidenceType: "execution" as const, status: legacy.execution.status, details: legacy.execution.report, observedAt: legacy.timestamp, reproducibleId: `${legacy.validationRunId}_execution` },
+        { evidenceType: "tests" as const, status: legacy.testExecution.status === "PASS" ? "PASS" as const : legacy.testExecution.status === "NOT_CONFIGURED" ? "NOT_CONFIGURED" as const : "FAIL" as const, details: legacy.testExecution.logs, observedAt: legacy.timestamp, reproducibleId: `${legacy.validationRunId}_tests` },
+        { evidenceType: "regression" as const, status: "NOT_CONFIGURED" as const, details: "No baseline-versus-repaired regression pair was supplied to this request.", observedAt: legacy.timestamp, reproducibleId: `${legacy.validationRunId}_regression` },
+        { evidenceType: "coverage" as const, status: legacy.coverage.status === "PASS" ? "PASS" as const : legacy.coverage.status === "NOT_CONFIGURED" ? "NOT_CONFIGURED" as const : "ERROR" as const, details: legacy.coverage.report, observedAt: legacy.timestamp, reproducibleId: `${legacy.validationRunId}_coverage` },
+        { evidenceType: "mutation" as const, status: legacy.mutation.status === "PASS" ? "PASS" as const : legacy.mutation.status === "NOT_CONFIGURED" ? "NOT_CONFIGURED" as const : "ERROR" as const, details: legacy.mutation.report, observedAt: legacy.timestamp, reproducibleId: `${legacy.validationRunId}_mutation` },
+        ...securityResultToValidationEvidence(security),
+      ];
+      return buildValidationDecision({ validationRunId: `vr_phase5_${legacy.validationRunId}`, language: input.language, evidence, securityResult: security, policy: input.policy as Partial<DecisionPolicy>, timestamp: legacy.timestamp });
     }),
     basicValidate: protectedProcedure.input(z.object({ language: basicLanguage, files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
       admitUserRequest(ctx.user.id);
