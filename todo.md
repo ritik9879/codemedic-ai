@@ -702,3 +702,21 @@
 - [x] Add critical unit and real-code integration tests, including LLM-proposal and unexecuted-test trust boundaries
 - [x] Rerun 24 PTY, 22 validation, 7 contract, 206 full regression, TypeScript, and production-build checks (actual final run: 55 files, 218 tests passed; TypeScript and production build passed)
 - [x] Document remaining Phase 2 limitations and publish only if actual acceptance criteria pass (backend runTestSuite procedure added; no frontend panel redesign or unsupported-language execution was introduced)
+
+## Phase 3 — Coverage + Mutation Validation Engine
+
+- [x] Preserve frozen Phase 1 and Phase 2 contracts and execution architecture
+- [x] Implement strict CoverageResult and CoverageEngine contracts
+- [x] Implement truthful Python coverage metrics with coverage.py and explicit unavailable/error states
+- [x] Implement deterministic coverage evidence conversion and configurable thresholds
+- [x] Implement strict Mutation, MutationResult, and surviving-mutation contracts
+- [x] Implement AST-aware or syntax-safe deterministic mutation operators for supported languages
+- [x] Implement isolated mutation execution through the existing sandbox runner
+- [x] Implement deterministic mutation sampling, limits, cleanup, and score calculation
+- [x] Integrate coverage and mutation evidence into ValidationEvidence without frontend authority
+- [x] Add Phase 3 unit and real execution integration tests
+- [x] Run focused Phase 3 tests, full regression, strict TypeScript, and production build (focused Phase 3: 7/7; Phase 1+2+3: 26/26; serial full regression: 56 files and 225 tests; TypeScript and build passed)
+- [x] Document actual supported metrics, limitations, and verification results (Python coverage and syntax-safe Python mutations are supported; other languages explicitly return NOT_AVAILABLE)
+- [x] Save and publish the verified Phase 3 checkpoint
+> Phase 3 architecture decision: Python is the first fully supported coverage/mutation language because coverage.py and Python AST are available in the existing environment. Other languages must return explicit NOT_AVAILABLE/NOT_SUPPORTED evidence unless reliable tooling is verified without changing compiler/runtime behavior.
+> Phase 3 safety decision: all mutation executions reuse runProgram and are bounded by maximum mutation count, per-mutation timeout, total duration, output size, and temporary-workspace cleanup. Coverage and mutation results are backend-authoritative and cannot be supplied by LLM or frontend input.

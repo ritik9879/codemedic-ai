@@ -19,6 +19,9 @@ import { createStructuredLog } from "./operations/monitoring";
 import { runIntegratedWorkflow } from "./workflow/integrated";
 import type { LanguageId } from "../shared/languageCapabilities";
 import { buildTestCase, runTestSuiteWithRuntime, suiteToValidationEvidence, type Assertion, type TestPriority, type TestType, type TestTrustLevel } from "./validation/testEngine";
+import { runCoverageEngine, coverageResultToValidationEvidence } from "./validation/coverageEngine";
+import { runMutationEngine, mutationResultToValidationEvidence } from "./validation/mutationEngine";
+import { buildValidationResult } from "./validation/contracts";
 
 const language = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
@@ -32,6 +35,8 @@ const testAssertion = z.discriminatedUnion("type", [
   z.object({ type: z.literal("TIMEOUT"), expected: z.boolean() }),
 ]);
 const testCaseInput = z.object({ name: z.string().min(1).max(160), description: z.string().min(1).max(1000), input: z.string().max(64_000), expectedOutput: z.string().max(1_000_000), expectedError: z.string().max(1_000_000), assertions: z.array(testAssertion).min(1).max(20), timeout: z.number().int().min(100).max(120_000), testType: z.enum(["FUNCTIONAL", "REGRESSION", "EDGE_CASE", "NEGATIVE", "SECURITY", "DIFFERENTIAL"]), priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]), trustLevel: z.enum(["AUTHORITATIVE_TEST", "LLM_PROPOSED_TEST"]).default("AUTHORITATIVE_TEST") });
+const phase3Limits = z.object({ maxMutations: z.number().int().min(0).max(500).optional(), perMutationTimeoutMs: z.number().int().min(100).max(120_000).optional(), totalTimeoutMs: z.number().int().min(100).max(300_000).optional(), seed: z.string().max(160).optional() });
+const coverageThresholds = z.object({ lineCoverageThreshold: z.number().min(0).max(100).optional(), branchCoverageThreshold: z.number().min(0).max(100).optional(), functionCoverageThreshold: z.number().min(0).max(100).optional(), statementCoverageThreshold: z.number().min(0).max(100).optional() });
 
 export function isSafeFilePath(path: string) { return /^[\w./-]+$/.test(path) && !path.includes(".."); }
 const fileInput = z.object({ path: z.string().min(1).max(240).refine(isSafeFilePath, "Invalid or unsafe file path"), content: z.string().max(100_000), language: z.string().optional() });
@@ -117,6 +122,17 @@ export const appRouter = router({
       const tests = input.testCases.map(test => buildTestCase({ ...test, language: input.language, sourceContext, assertions: test.assertions as Assertion[], testType: test.testType as TestType, priority: test.priority as TestPriority, trustLevel: test.trustLevel as TestTrustLevel }));
       const suite = await runTestSuiteWithRuntime(tests);
       return { suite, evidence: suiteToValidationEvidence(suite) };
+    }),
+    analyzeCoverageMutation: protectedProcedure.input(z.object({ language, files: fileListInput, testCases: z.array(testCaseInput).min(1).max(100), coverageThresholds: coverageThresholds.default({}), mutationLimits: phase3Limits.default({}) })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
+      const sourceContext = input.files.map(file => ({ path: file.path, content: file.content, language: file.language }));
+      const tests = input.testCases.map(test => buildTestCase({ ...test, language: input.language, sourceContext, assertions: test.assertions as Assertion[], testType: test.testType as TestType, priority: test.priority as TestPriority, trustLevel: test.trustLevel as TestTrustLevel }));
+      const suite = await runTestSuiteWithRuntime(tests);
+      const coverage = await runCoverageEngine(input.language, sourceContext, tests[0]?.input ?? "", input.coverageThresholds);
+      const mutation = await runMutationEngine(input.language, sourceContext, tests, input.mutationLimits);
+      const evidence = [...suiteToValidationEvidence(suite), coverageResultToValidationEvidence(coverage), mutationResultToValidationEvidence(mutation)];
+      const validation = buildValidationResult({ validationRunId: `vr_phase3_${Date.now()}`, language: input.language, validatorVersion: "phase3", evidence });
+      return { suite, coverage, mutation, evidence, validation };
     }),
     validateIndependent: protectedProcedure.input(z.object({ language, files: fileListInput, stdin: z.string().max(20_000).default(""), testConfiguration: z.record(z.string(), z.unknown()).default({}), executionConfiguration: z.record(z.string(), z.unknown()).default({}), validationConfiguration: z.record(z.string(), z.unknown()).default({}) })).mutation(async ({ ctx, input }) => {
       admitUserRequest(ctx.user.id);
