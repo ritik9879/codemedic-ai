@@ -809,3 +809,17 @@
 - [x] Document application-level immutability PASS and database-level immutability NOT_AVAILABLE
 - [x] Save and publish the verified Phase 7.1 checkpoint
 > Phase 7.1 database finding: the connected database reports `8.0.11-TiDB-v8.5.3-serverless`; CREATE TRIGGER was attempted and rejected by the provider. The system therefore retains application-service append-only protection and does not claim database-level immutability.
+
+## Phase 8 — Immutable Validation Report Export JSON + PDF
+
+- [x] Preserve frozen Phase 1–7.1 engines, persisted snapshot contract, and backend authority
+- [x] Add backend JSON export from the persisted ValidationDecisionResult snapshot
+- [x] Add backend PDF export from the persisted snapshot with immutable marker, UTF-8-safe hex text, multiline wrapping, and pagination
+- [x] Preserve authoritative score, risk, decision, gates, evidence, limitations, explanations, and version metadata in exports
+- [x] Add authorized JSON/PDF export procedures with safe not-found and database-error handling
+- [x] Add read-only Export JSON and Export PDF controls to the Validation Report and historical report flow
+- [x] Add deterministic export tests for snapshot equality, repeated JSON/PDF stability, PDF envelope, Unicode, and redaction checks
+- [x] Run Phase 8 focused tests, full regression, strict TypeScript, and production build (focused 4/4; full regression 61 files/246 tests; TypeScript and build passed)
+- [x] Document that JSON/PDF are representations of the persisted snapshot, not independent database records
+- [x] Save and publish the verified Phase 8 checkpoint
+> Phase 8 architecture decision: exports read the authorized persisted validation_runs snapshot only. They do not call validation, LLM, compiler, terminal, PTY, tests, coverage, mutation, or security engines, and the frontend does not reconstruct authoritative data.

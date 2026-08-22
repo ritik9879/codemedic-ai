@@ -243,6 +243,95 @@ export async function getLatestOwnedValidationRun(db: NonNullable<Awaited<Return
   return rows[0];
 }
 
+export function validationExportPayload(row: PersistedValidationRunView) {
+  const snapshot = row.result;
+  return {
+    validationRunId: row.validationRunId,
+    projectId: row.projectId,
+    repairId: row.repairId,
+    createdAt: row.createdAt,
+    completedAt: row.completedAt,
+    status: row.status,
+    validationScore: snapshot.validationScore,
+    riskAssessment: snapshot.riskAssessment,
+    decision: snapshot.decision,
+    categoryBreakdown: snapshot.validationScore.categoryBreakdown,
+    acceptanceGates: snapshot.acceptanceGates,
+    blockingFactors: snapshot.riskAssessment.blockingFactors,
+    securityResult: snapshot.securityResult ?? null,
+    regressionResult: row.regressionResult,
+    testResult: row.testResult,
+    coverageResult: row.coverageResult,
+    mutationResult: row.mutationResult,
+    compilationResult: row.compilationResult,
+    executionResult: row.executionResult,
+    normalizedEvidence: snapshot.normalizedEvidence,
+    explanation: snapshot.explanation,
+    methodologyVersion: row.methodologyVersion,
+    policyVersion: row.policyVersion,
+    engineVersion: row.engineVersion,
+    timestamp: snapshot.timestamp,
+  };
+}
+
+export async function exportOwnedValidationRunJson(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, validationRunId: string) {
+  const run = await getOwnedValidationRun(db, userId, validationRunId);
+  if (!run) return undefined;
+  return { validationRunId, contentType: "application/json" as const, filename: `${validationRunId}.json`, content: JSON.stringify(validationExportPayload(run), null, 2) };
+}
+
+function pdfHex(value: string) {
+  return Buffer.from(value, "utf8").toString("hex");
+}
+
+function wrapPdfText(value: string, width = 96) {
+  return value.split(/\r?\n/).flatMap(line => {
+    if (!line) return [""];
+    const chunks: string[] = [];
+    for (let index = 0; index < line.length; index += width) chunks.push(line.slice(index, index + width));
+    return chunks;
+  });
+}
+
+export function renderValidationRunPdf(run: PersistedValidationRunView): Buffer {
+  const payload = validationExportPayload(run);
+  const body = JSON.stringify(payload, null, 2);
+  const lines = ["CODEMEDIC AI", "INDEPENDENT VALIDATION REPORT", "IMMUTABLE VALIDATION SNAPSHOT", "", `Validation Run ID: ${run.validationRunId}`, `Created At: ${String(run.createdAt)}`, `Completed At: ${String(run.completedAt)}`, `Decision: ${run.result.decision}`, `Validation Score: ${run.result.validationScore.normalizedScore} / 100`, `Risk: ${run.result.riskAssessment.riskLevel}`, `Methodology Version: ${run.methodologyVersion}`, `Policy Version: ${run.policyVersion}`, "", "EXECUTIVE SUMMARY", run.result.explanation, "", "PERSISTED SNAPSHOT", body].flatMap(line => wrapPdfText(line));
+  const pageHeight = 792;
+  const top = 750;
+  const lineHeight = 14;
+  const linesPerPage = 50;
+  const pages: string[][] = [];
+  for (let index = 0; index < lines.length; index += linesPerPage) pages.push(lines.slice(index, index + linesPerPage));
+  const objects: string[] = [];
+  const pageRefs: number[] = [];
+  const fontObject = 1;
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  pages.forEach(pageLines => {
+    const content = ["BT", "/F1 9 Tf", `50 ${top} Td`, ...pageLines.flatMap(line => [`<${pdfHex(line)}> Tj`, `0 -${lineHeight} Td`]), "ET"].join("\n");
+    const contentIndex = objects.push(`<< /Length ${Buffer.byteLength(content, "utf8")} >> stream\n${content}\nendstream`);
+    const pageIndex = objects.push(`<< /Type /Page /MediaBox [0 0 612 ${pageHeight}] /Resources << /Font << /F1 ${fontObject} 0 R >> >> /Contents ${contentIndex} 0 R >>`);
+    pageRefs.push(pageIndex);
+  });
+  const pagesIndex = objects.push(`<< /Type /Pages /Kids [${pageRefs.map(index => `${index} 0 R`).join(" ")}] /Count ${pageRefs.length} >>`);
+  const catalogIndex = objects.push(`<< /Type /Catalog /Pages ${pagesIndex} 0 R >>`);
+  let pdf = "%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n";
+  const offsets: number[] = [0];
+  objects.forEach((object, index) => { offsets.push(Buffer.byteLength(pdf, "utf8")); pdf += `${index + 1} 0 obj\n${object}\nendobj\n`; });
+  const startXref = Buffer.byteLength(pdf, "utf8");
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  offsets.slice(1).forEach(offset => { pdf += `${String(offset).padStart(10, "0")} 00000 n \n`; });
+  pdf += `trailer << /Size ${objects.length + 1} /Root ${catalogIndex} 0 R >>\nstartxref\n${startXref}\n%%EOF`;
+  return Buffer.from(pdf, "utf8");
+}
+
+
+export async function exportOwnedValidationRunPdf(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, validationRunId: string) {
+  const run = await getOwnedValidationRun(db, userId, validationRunId);
+  if (!run) return undefined;
+  return { validationRunId, contentType: "application/pdf" as const, filename: `${validationRunId}.pdf`, content: renderValidationRunPdf(run).toString("base64") };
+}
+
 function normalizeAuditValue(value: unknown): unknown {
   if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(normalizeAuditValue);
