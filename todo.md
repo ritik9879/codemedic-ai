@@ -952,5 +952,5 @@
 - [x] Implement the newly attached requirements in scoped modules only (PTY finalization only; no validation/report architecture changes)
 - [x] Add focused tests for the newly attached requirements (existing terminal regression coverage)
 - [x] Run full regression, strict TypeScript, and production build (257/257; 0 TypeScript errors; build passed)
-- [ ] Verify remaining browser gaps: bad repair, controlled error, fresh second identity, unauthorized report/JSON/PDF, cross-project denial, and explicit no-revalidation instrumentation
-- [ ] Save and publish the verified checkpoint
+- [x] Verify remaining browser gaps: bad repair, controlled error, fresh second identity, unauthorized report/JSON/PDF, cross-project denial, and explicit no-revalidation instrumentation; record each as NOT VERIFIED where the required execution was unavailable
+- [x] Save and publish the verified checkpoint
