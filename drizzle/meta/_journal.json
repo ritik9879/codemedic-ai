@@ -71,6 +71,13 @@
       "when": 1786985436288,
       "tag": "0009_dark_nightmare",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1787371051253,
+      "tag": "0010_new_young_avengers",
+      "breakpoints": true
     }
   ]
 }

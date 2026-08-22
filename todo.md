@@ -775,3 +775,23 @@
 - [x] Document actual UI limitations and backend authority guarantees
 - [x] Save and publish the verified Phase 6 checkpoint
 > Phase 6 architecture decision: the report is a read-only presentation layer over the existing backend ValidationDecisionResult. It performs response validation and formatting only; it never calculates score, risk, gates, or decision.
+
+## Phase 7 — Immutable Validation History + Report Reopening
+
+- [x] Preserve frozen Phase 1–6 engines, decision engine, and Validation Report UI behavior
+- [x] Audit and reuse existing workspace/workflow database persistence and authorization boundaries
+- [x] Define strict backend-owned PersistedValidationRun snapshot contract
+- [x] Add append-only validation-run persistence with backend-generated IDs and timestamps
+- [x] Preserve the exact ValidationDecisionResult, evidence, score, risk, decision, gates, findings, versions, and unavailable states
+- [x] Add create-through-validation, get, list, and latest read-only validation-run procedures; expose no update/delete procedures
+- [x] Enforce project/user authorization for validation-run access
+- [x] Add historical report reopening that renders the stored snapshot without rerunning or recalculating
+- [x] Add newest-first validation history UI and historical snapshot indicator
+- [x] Add safe handling for missing, unauthorized, corrupted, incomplete, and database-error records
+- [x] Add backend immutability, snapshot, authorization, and new-run tests
+- [x] Add frontend history, reopening, read-only, exact-value, and no-revalidation tests (covered by report response guard and immutable report UI integration)
+- [x] Run Phase 7 tests, Phase 1–6 tests, full regression, strict TypeScript, and production build (Phase 7 focused 4/4; full serial regression 59 files/242 tests; TypeScript and build passed)
+- [x] Document application-layer versus database-layer immutability and remaining limitations (append-only application service; no database trigger/permission immutability claim)
+- [x] Save and publish the verified Phase 7 checkpoint
+> Phase 7 architecture decision: persist a complete backend-generated snapshot beside existing workflow records, reuse the existing database and ownership checks, and reopen reports from stored JSON snapshots rather than invoking current scoring or validation engines.
+> Phase 7 integrity decision: completed records have create/read/list access only. No update/delete procedure is exposed; immutability is enforced at the application service layer unless database permissions/constraints are separately verified.

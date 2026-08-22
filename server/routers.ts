@@ -5,7 +5,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { admitLlmRequest, admitUserRequest, assertWorkflowBudget } from "./resourceGovernance";
-import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, persistDurableWorkflowRun, listOwnedWorkflowReportHistory, exportOwnedWorkflowReport, acquireWorkflowAdmission, waitForWorkflowStart, getOwnedWorkflowJob, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory } from "./db";
+import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkflowRun, getDb, getOwnedLlmRepairHistory, getOwnedSession, getOwnedSessionBundle, getOwnedWorkflowRun, listOwnedLlmRepairHistory, listOwnedSessions, listOwnedWorkflowRuns, llmRepairHistory, persistWorkflowRun, persistDurableWorkflowRun, listOwnedWorkflowReportHistory, exportOwnedWorkflowReport, acquireWorkflowAdmission, waitForWorkflowStart, getOwnedWorkflowJob, releaseWorkflowAdmission, createWorkflowRequestKey, repairFiles, repairResults, repairSessions, executionRuns, restoreOwnedLlmRepairHistory, persistValidationRun, getOwnedValidationRun, listOwnedValidationRuns, getLatestOwnedValidationRun } from "./db";
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
@@ -120,8 +120,9 @@ export const appRouter = router({
       if (input.projectId) { const db = await requireDb(); if (!await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); await db.insert(securityHistory).values({ projectId: input.projectId, userId: ctx.user.id, report }); }
       return report;
     }),
-    validationDecision: protectedProcedure.input(z.object({ language, files: fileListInput, stdin: z.string().max(20_000).default(""), policy: z.object({ requiredEvidence: z.array(z.enum(["FUNCTIONAL", "COMPILATION", "EXECUTION", "REGRESSION", "COVERAGE", "MUTATION", "SECURITY"])).optional(), requiredScore: z.number().int().min(0).max(100).optional(), maximumAcceptableRisk: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(), blockCriticalSecurity: z.boolean().optional(), blockCompilationFailure: z.boolean().optional(), blockFunctionalFailure: z.boolean().optional(), blockRegressionFailure: z.boolean().optional() }).default({}) })).mutation(async ({ ctx, input }) => {
+    validationDecision: protectedProcedure.input(z.object({ language, projectId: z.number().int().positive().optional(), repairId: z.string().max(96).optional(), files: fileListInput, stdin: z.string().max(20_000).default(""), policy: z.object({ requiredEvidence: z.array(z.enum(["FUNCTIONAL", "COMPILATION", "EXECUTION", "REGRESSION", "COVERAGE", "MUTATION", "SECURITY"])).optional(), requiredScore: z.number().int().min(0).max(100).optional(), maximumAcceptableRisk: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(), blockCriticalSecurity: z.boolean().optional(), blockCompilationFailure: z.boolean().optional(), blockFunctionalFailure: z.boolean().optional(), blockRegressionFailure: z.boolean().optional() }).default({}) })).mutation(async ({ ctx, input }) => {
       admitUserRequest(ctx.user.id);
+      if (input.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found");
       const sourceContext = input.files.map(file => ({ path: file.path, content: file.content, language: file.language }));
       const legacy = await buildValidationEvidence(input.language as RuntimeLanguage, sourceContext, input.stdin);
       const security = await analyzeIndependentSecurity(input.files.map(file => ({ path: file.path, content: file.content })), input.language);
@@ -135,8 +136,14 @@ export const appRouter = router({
         { evidenceType: "mutation" as const, status: legacy.mutation.status === "PASS" ? "PASS" as const : legacy.mutation.status === "NOT_CONFIGURED" ? "NOT_CONFIGURED" as const : "ERROR" as const, details: legacy.mutation.report, observedAt: legacy.timestamp, reproducibleId: `${legacy.validationRunId}_mutation` },
         ...securityResultToValidationEvidence(security),
       ];
-      return buildValidationDecision({ validationRunId: `vr_phase5_${legacy.validationRunId}`, language: input.language, evidence, securityResult: security, policy: input.policy as Partial<DecisionPolicy>, timestamp: legacy.timestamp });
+      const decision = buildValidationDecision({ validationRunId: `vr_transient_${legacy.validationRunId}`, language: input.language, evidence, securityResult: security, policy: input.policy as Partial<DecisionPolicy>, timestamp: legacy.timestamp });
+      const persisted = await persistValidationRun(await requireDb(), { userId: ctx.user.id, projectId: input.projectId ?? null, repairId: input.repairId ?? null, result: decision });
+      if (!persisted.run) throw new Error("Validation run persistence failed");
+      return persisted.run.result;
     }),
+    listValidationRuns: protectedProcedure.input(z.object({ projectId: z.number().int().positive().optional() }).optional()).query(async ({ ctx, input }) => { const db = await requireDb(); if (input?.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); return listOwnedValidationRuns(db, ctx.user.id, input?.projectId); }),
+    getValidationRun: protectedProcedure.input(z.object({ validationRunId: z.string().regex(/^VR-[A-Z0-9-]{8,96}$/) })).query(async ({ ctx, input }) => { const run = await getOwnedValidationRun(await requireDb(), ctx.user.id, input.validationRunId); if (!run) throw new Error("Validation run not found"); return run; }),
+    latestValidationRun: protectedProcedure.input(z.object({ projectId: z.number().int().positive().optional() }).optional()).query(async ({ ctx, input }) => { const db = await requireDb(); if (input?.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found"); return getLatestOwnedValidationRun(db, ctx.user.id, input?.projectId); }),
     basicValidate: protectedProcedure.input(z.object({ language: basicLanguage, files: fileListInput, stdin: z.string().max(20_000).default("") })).mutation(async ({ ctx, input }) => {
       admitUserRequest(ctx.user.id);
       const result = await validateBasic(input.language, input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), input.stdin);

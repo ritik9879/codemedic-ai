@@ -13,10 +13,13 @@ import {
   workflowRuns,
   workflowRequests,
   validationHistory,
+  validationRuns,
   securityHistory,
   type WorkflowRun,
+  type ValidationRun,
 } from "../drizzle/schema";
 import type { ExecutionResult, RuntimeLanguage, SourceFile } from "./execution/runner";
+import type { ValidationDecisionResult } from "./validation/decisionEngine";
 import { ENV } from "./_core/env";
 import { assertRepairHistoryOwner, restoreRepairHistoryFiles } from "./repair/history";
 
@@ -163,6 +166,81 @@ export type WorkflowRunView = WorkflowRun & {
 
 export function createImmutableReportId() {
   return `cmr_${randomBytes(18).toString("base64url")}`;
+}
+
+export type PersistedValidationRunInput = {
+  userId: number;
+  projectId: number | null;
+  repairId?: string | null;
+  result: ValidationDecisionResult;
+};
+
+export type PersistedValidationRunView = ValidationRun & { result: ValidationDecisionResult };
+export type ValidationRunSummary = Pick<ValidationRun, "validationRunId" | "projectId" | "status" | "decision" | "methodologyVersion" | "policyVersion" | "engineVersion" | "createdAt" | "completedAt"> & { validationScore: ValidationDecisionResult["validationScore"]; riskAssessment: ValidationDecisionResult["riskAssessment"] };
+
+export function createValidationRunId() {
+  return `VR-${new Date().getUTCFullYear()}-${Date.now().toString(36).toUpperCase()}-${randomBytes(5).toString("hex").toUpperCase()}`;
+}
+
+function evidenceByCategory(result: ValidationDecisionResult, category: string) {
+  return result.normalizedEvidence.filter(item => item.category === category);
+}
+
+function toValidationRunView(row: ValidationRun): PersistedValidationRunView {
+  return { ...row, result: row.snapshot as ValidationDecisionResult };
+}
+
+export async function persistValidationRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: PersistedValidationRunInput) {
+  const validationRunId = createValidationRunId();
+  const createdAt = new Date();
+  const completedAt = new Date();
+  const result = { ...input.result, validationRunId };
+  const securityResult = result.securityResult ?? { status: "NOT_AVAILABLE", findings: [] };
+  const inserted = await db.insert(validationRuns).values({
+    validationRunId,
+    userId: input.userId,
+    projectId: input.projectId,
+    repairId: input.repairId ?? null,
+    status: "COMPLETED",
+    validationScore: result.validationScore,
+    riskAssessment: result.riskAssessment,
+    decision: result.decision,
+    categoryBreakdown: result.validationScore.categoryBreakdown,
+    acceptanceGates: result.acceptanceGates,
+    blockingFactors: result.riskAssessment.blockingFactors,
+    securityResult,
+    regressionResult: evidenceByCategory(result, "REGRESSION"),
+    testResult: evidenceByCategory(result, "FUNCTIONAL"),
+    coverageResult: evidenceByCategory(result, "COVERAGE"),
+    mutationResult: evidenceByCategory(result, "MUTATION"),
+    compilationResult: evidenceByCategory(result, "COMPILATION"),
+    executionResult: evidenceByCategory(result, "EXECUTION"),
+    normalizedEvidence: result.normalizedEvidence,
+    explanation: result.explanation,
+    methodologyVersion: result.methodologyVersion,
+    policyVersion: result.policyVersion,
+    engineVersion: "phase7-validation-history-v1",
+    snapshot: result,
+    createdAt,
+    completedAt,
+  });
+  const rows = await db.select().from(validationRuns).where(eq(validationRuns.validationRunId, validationRunId)).limit(1);
+  return { insertId: Number(inserted[0].insertId), run: rows[0] ? toValidationRunView(rows[0]) : undefined };
+}
+
+export async function getOwnedValidationRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, validationRunId: string) {
+  const rows = await db.select().from(validationRuns).where(and(eq(validationRuns.validationRunId, validationRunId), eq(validationRuns.userId, userId))).limit(1);
+  return rows[0] ? toValidationRunView(rows[0]) : undefined;
+}
+
+export async function listOwnedValidationRuns(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, projectId?: number) {
+  const rows = await db.select().from(validationRuns).where(projectId ? and(eq(validationRuns.userId, userId), eq(validationRuns.projectId, projectId)) : eq(validationRuns.userId, userId)).orderBy(desc(validationRuns.createdAt));
+  return rows.map(row => ({ validationRunId: row.validationRunId, projectId: row.projectId, status: row.status, decision: row.decision, methodologyVersion: row.methodologyVersion, policyVersion: row.policyVersion, engineVersion: row.engineVersion, createdAt: row.createdAt, completedAt: row.completedAt, validationScore: row.validationScore as ValidationDecisionResult["validationScore"], riskAssessment: row.riskAssessment as ValidationDecisionResult["riskAssessment"] } satisfies ValidationRunSummary));
+}
+
+export async function getLatestOwnedValidationRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, projectId?: number) {
+  const rows = await listOwnedValidationRuns(db, userId, projectId);
+  return rows[0];
 }
 
 function normalizeAuditValue(value: unknown): unknown {

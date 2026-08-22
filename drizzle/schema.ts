@@ -200,6 +200,38 @@ export type ValidationHistory = typeof validationHistory.$inferSelect;
 export type SecurityHistory = typeof securityHistory.$inferSelect;
 export type TerminalSession = typeof terminalSessions.$inferSelect;
 
+export const validationRuns = mysqlTable("validation_runs", {
+  id: int("id").autoincrement().primaryKey(),
+  validationRunId: varchar("validationRunId", { length: 96 }).notNull().unique(),
+  userId: int("userId").notNull(),
+  projectId: int("projectId"),
+  repairId: varchar("repairId", { length: 96 }),
+  status: mysqlEnum("status", ["COMPLETED", "FAILED"]).notNull(),
+  validationScore: json("validationScore").notNull(),
+  riskAssessment: json("riskAssessment").notNull(),
+  decision: varchar("decision", { length: 32 }).notNull(),
+  categoryBreakdown: json("categoryBreakdown").notNull(),
+  acceptanceGates: json("acceptanceGates").notNull(),
+  blockingFactors: json("blockingFactors").notNull(),
+  securityResult: json("securityResult").notNull(),
+  regressionResult: json("regressionResult").notNull(),
+  testResult: json("testResult").notNull(),
+  coverageResult: json("coverageResult").notNull(),
+  mutationResult: json("mutationResult").notNull(),
+  compilationResult: json("compilationResult").notNull(),
+  executionResult: json("executionResult").notNull(),
+  normalizedEvidence: json("normalizedEvidence").notNull(),
+  explanation: text("explanation").notNull(),
+  methodologyVersion: varchar("methodologyVersion", { length: 96 }).notNull(),
+  policyVersion: varchar("policyVersion", { length: 96 }).notNull(),
+  engineVersion: varchar("engineVersion", { length: 96 }).notNull(),
+  snapshot: json("snapshot").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  completedAt: timestamp("completedAt").notNull(),
+});
+
+export type ValidationRun = typeof validationRuns.$inferSelect;
+
 export const projectRecovery = mysqlTable("project_recovery", {
   id: int("id").autoincrement().primaryKey(),
   projectId: int("projectId").notNull(),
