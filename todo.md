@@ -850,3 +850,34 @@
 - [x] Document actual browser framework, E2E results, audit immutability boundary, and remaining limitations (no E2E framework existed; authenticated live-browser downloads passed; database-level trigger immutability remains NOT_AVAILABLE)
 - [x] Save and publish the verified Phase 9 checkpoint
 > Phase 9 architecture decision: export audits are created only by backend export procedures after authorized snapshot retrieval; the frontend supplies no audit metadata. Historical reports and exports remain read-only and never invoke validation or execution engines.
+
+## Newly Attached Requirements
+
+- [x] Read and map the newly attached requirements without changing frozen Phase 1–9 behavior
+- [x] Implement the newly attached requirements in scoped modules only
+- [x] Add focused tests for the newly attached requirements
+- [x] Run full regression, strict TypeScript, and production build
+- [x] Save and publish the verified checkpoint
+
+## Phase 10 — End-to-End Code Repair Acceptance Pipeline
+
+- [x] Preserve frozen Phase 1–9 engines and production behavior
+- [x] Audit and document the real component path from source through export
+- [x] Define isolated original-source, repair-proposal, and validated-repaired-source fixtures
+- [x] Add deterministic real buggy Python fixture and valid repair fixture
+- [x] Add deterministic bad repair fixture that compiles but fails tests and is not accepted
+- [x] Add deterministic regression repair fixture that introduces a separate failure and is detected
+- [x] Add isolated security-negative fixture that triggers an existing security rule without touching production code
+- [x] Build a real backend end-to-end acceptance harness reusing existing compiler, execution, test, regression, coverage, mutation, security, decision, persistence, report, and export components
+- [x] Record every stage with real backend evidence and explicit unavailable/error states
+- [x] Verify original-source immutability and repair isolation
+- [x] Verify compilation, execution, test, regression, coverage, mutation, and security outputs are real
+- [x] Verify negative repairs cannot receive ACCEPT and explain the blocking evidence
+- [x] Verify persistence, historical reopen, JSON/PDF export, export audit, and no-reexecution behavior
+- [x] Add anti-false-positive and frontend-authority contract tests
+- [x] Add deterministic end-to-end positive and negative integration tests
+- [x] Run Phase 10 focused tests, Phase 1–9 tests, full regression, strict TypeScript, and production build (focused 5/5; full regression 64 files/253 tests; TypeScript and build passed)
+- [x] Document exact actual outputs/results and remaining limitations without fabrication
+- [x] Save and publish the verified Phase 10 checkpoint
+> Phase 10 architecture decision: use a test-only deterministic orchestration harness over the existing backend engines. Do not duplicate production validation engines or introduce a second acceptance path. Production acceptance remains controlled only by the existing backend ValidationDecisionEngine.
+> Phase 10 evidence rule: every stage must return actual evidence, and NOT_CONFIGURED, NOT_AVAILABLE, INCONCLUSIVE, and ERROR remain explicit. The harness must never promote missing or unavailable evidence to PASS or ACCEPT.
