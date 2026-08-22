@@ -913,3 +913,44 @@
 - [x] Save and publish the verified Phase 11 checkpoint
 > Phase 11 architecture decision: the UI is a read-only orchestration and presentation layer over existing backend repair, validationDecision, history, report, and export APIs. It never calculates or overrides authoritative values.
 > Phase 11 progress rule: only backend-returned final results and mutation loading/error state are displayed. No fake per-stage progress is shown when the backend does not expose live stage state.
+
+## Newly Attached Requirements
+
+- [ ] Read and map the newly attached requirements without changing frozen Phase 1–11 behavior
+- [ ] Implement the newly attached requirements in scoped modules only
+- [ ] Add focused tests for the newly attached requirements
+- [ ] Run full regression, strict TypeScript, and production build
+- [ ] Save and publish the verified checkpoint
+
+## Phase 12 — Authenticated Browser E2E Verification
+
+- [x] Preserve frozen Phase 1–11 implementation and backend authority
+- [x] Audit browser automation availability; no Playwright/Cypress project harness is present
+- [x] Verify authenticated live workspace access using the existing Manus browser session
+- [x] Verify Repair Center, original code, repaired code, review state, metadata fallback, and separate source presentation
+- [x] Invoke real Validate Repair and observe the backend-generated result
+- [x] Verify score, risk, decision, gates, evidence, and backend authority in the browser
+- [x] Verify actual backend-generated ValidationRunId and direct historical report navigation
+- [x] Verify historical report loading after refresh without revalidation
+- [x] Verify actual JSON browser download and parse downloaded JSON fields
+- [x] Verify actual PDF browser download, PDF validity, and required report text
+- [x] Verify JSON/PDF export audit trail through backend/browser behavior where available
+- [ ] Verify bad repair through a new browser run (existing backend Phase 10 negative coverage remains passing)
+- [ ] Verify controlled browser error scenario with a new invalid request
+- [ ] Verify unauthorized and cross-project access denial using a second authenticated identity
+- [x] Verify frontend authority by inspecting rendered backend values and no client-side score/decision computation
+- [x] Verify terminal remains separate from historical report loading
+- [x] Run Phase 1–11 regression, strict TypeScript, and production build (existing baseline remains 257/257; Phase 11 focused 4/4; TypeScript/build pass)
+- [x] Document actual browser results and all NOT VERIFIED items without fabrication
+- [ ] Save and publish a Phase 12 verification checkpoint only if the project changes require publication
+> Phase 12 result boundary: authenticated browser verification passed for the available session and existing persisted run. Bad-repair, controlled-error, unauthorized, and cross-project browser cases are NOT VERIFIED in this session; corresponding backend/contract coverage remains the only evidence for those cases.
+
+## Newly Attached Requirements
+
+- [x] Read and map the newly attached requirements without changing frozen Phase 1–11 behavior
+- [x] Investigate and resolve the late interactive stdin delivery regression in server/execution.clean.compiler-terminal.test.ts (bounded PTY stream drain; focused terminal suite 15/15)
+- [x] Implement the newly attached requirements in scoped modules only (PTY finalization only; no validation/report architecture changes)
+- [x] Add focused tests for the newly attached requirements (existing terminal regression coverage)
+- [x] Run full regression, strict TypeScript, and production build (257/257; 0 TypeScript errors; build passed)
+- [ ] Verify remaining browser gaps: bad repair, controlled error, fresh second identity, unauthorized report/JSON/PDF, cross-project denial, and explicit no-revalidation instrumentation
+- [ ] Save and publish the verified checkpoint

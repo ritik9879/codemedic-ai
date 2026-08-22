@@ -181,8 +181,12 @@ async def terminal_socket(websocket: WebSocket) -> None:
         local_session.return_code = code
         if timeout_task is not None:
             timeout_task.cancel()
-        await asyncio.sleep(0.05)
-        await asyncio.gather(*stream_tasks, return_exceptions=True)
+        try:
+            await asyncio.wait_for(asyncio.gather(*stream_tasks, return_exceptions=True), timeout=1.0)
+        except asyncio.TimeoutError:
+            for task in stream_tasks:
+                task.cancel()
+            await asyncio.gather(*stream_tasks, return_exceptions=True)
         await _send(websocket, {"type": "exit", "code": code, "timed_out": local_session.timed_out})
         local_session.close()
         if session is local_session:
