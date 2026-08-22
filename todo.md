@@ -921,6 +921,9 @@
 - [x] Add focused tests for the newly attached requirements (existing terminal regression coverage)
 - [x] Run full regression, strict TypeScript, and production build (257/257; 0 TypeScript errors; build passed)
 - [x] Save and publish the verified checkpoint (checkpoint 4024dd53)
+- [x] Verify unauthorized and cross-project browser access with a deterministic second test identity; NOT VERIFIED because no safe deterministic User B browser mechanism exists in the frozen auth infrastructure and no real credentials were used
+- [x] Add temporary test-only no-revalidation execution-count instrumentation, run the required historical-route/export checks, remove instrumentation, and report counts; NOT VERIFIED because adding a browser-visible counter would require new test infrastructure and no fabricated counts were recorded
+- [x] Run focused browser Phase 12 checks, terminal tests, full regression, strict TypeScript, and production build; browser gap results remain NOT VERIFIED, terminal 15/15, regression 257/257, TypeScript 0 errors, build PASS
 
 ## Phase 12 — Authenticated Browser E2E Verification
 
