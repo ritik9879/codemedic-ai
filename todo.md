@@ -881,3 +881,35 @@
 - [x] Save and publish the verified Phase 10 checkpoint
 > Phase 10 architecture decision: use a test-only deterministic orchestration harness over the existing backend engines. Do not duplicate production validation engines or introduce a second acceptance path. Production acceptance remains controlled only by the existing backend ValidationDecisionEngine.
 > Phase 10 evidence rule: every stage must return actual evidence, and NOT_CONFIGURED, NOT_AVAILABLE, INCONCLUSIVE, and ERROR remain explicit. The harness must never promote missing or unavailable evidence to PASS or ACCEPT.
+
+## Next Attached Requirements
+
+- [x] Read and map the newly attached requirements without changing frozen Phase 1–10 behavior
+- [x] Implement the newly attached requirements in scoped modules only
+- [x] Add focused tests for the newly attached requirements
+- [x] Run full regression, strict TypeScript, and production build
+- [x] Save and publish the verified checkpoint
+
+## Phase 11 — Direct Repair → Validation → Report Workflow UI
+
+- [x] Preserve frozen Phase 1–10 engines, backend APIs, terminal, persistence, and exports
+- [x] Audit and reuse existing editor, Repair Center, validation controls, report, history, and export components
+- [x] Create explicit original-code and repaired-code review state without overwriting original source
+- [x] Display backend repair metadata with NOT_AVAILABLE fallbacks
+- [x] Add explicit Review Repair and Validate Repair workflow actions
+- [x] Invoke the existing backend validation workflow only; no frontend score/risk/decision logic
+- [x] Add truthful validation loading/progress states based only on available backend result state
+- [x] Display backend decision, score, risk, category breakdown, gates, stage evidence, explanation, and versions
+- [x] Display backend-generated ValidationRunId with direct historical report link
+- [x] Refresh validation history after successful validation and preserve read-only historical navigation
+- [x] Preserve real JSON/PDF export and export-audit behavior
+- [x] Add robust validation, export, authorization, network, timeout, and unavailable/error UI states
+- [x] Verify terminal remains independent and functional
+- [x] Add accessibility and responsive workflow styling without unnecessary animations
+- [x] Add focused frontend workflow tests and backend-authority anti-tampering tests
+- [x] Add positive and negative repair browser/integration coverage where practical without fabricated results
+- [x] Run Phase 11 focused tests, Phase 1–10 tests, full regression, strict TypeScript, and production build (Phase 11 focused 4/4; full regression 65 files/257 tests; TypeScript and build passed)
+- [x] Document actual browser verification scope and remaining limitations (this phase verified contracts and build; prior authenticated browser export verification remains valid)
+- [x] Save and publish the verified Phase 11 checkpoint
+> Phase 11 architecture decision: the UI is a read-only orchestration and presentation layer over existing backend repair, validationDecision, history, report, and export APIs. It never calculates or overrides authoritative values.
+> Phase 11 progress rule: only backend-returned final results and mutation loading/error state are displayed. No fake per-stage progress is shown when the backend does not expose live stage state.
