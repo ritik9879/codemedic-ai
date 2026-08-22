@@ -14,6 +14,7 @@ import {
   workflowRequests,
   validationHistory,
   validationRuns,
+  validationExportAudits,
   securityHistory,
   type WorkflowRun,
   type ValidationRun,
@@ -241,6 +242,22 @@ export async function listOwnedValidationRuns(db: NonNullable<Awaited<ReturnType
 export async function getLatestOwnedValidationRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, projectId?: number) {
   const rows = await listOwnedValidationRuns(db, userId, projectId);
   return rows[0];
+}
+
+export function createValidationExportAuditId() {
+  return `VEA-${new Date().getUTCFullYear()}-${Date.now().toString(36).toUpperCase()}-${randomBytes(8).toString("hex").toUpperCase()}`;
+}
+
+export async function recordValidationExportAudit(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: { validationRunId: string; requesterId: number; projectId: number | null; format: "JSON" | "PDF"; status: "SUCCESS" | "FAILURE"; errorCode?: string | null }) {
+  const auditId = createValidationExportAuditId();
+  const createdAt = new Date();
+  await db.insert(validationExportAudits).values({ auditId, validationRunId: input.validationRunId, requesterId: input.requesterId, projectId: input.projectId, format: input.format, status: input.status, errorCode: input.errorCode ?? null, createdAt });
+  return { auditId, validationRunId: input.validationRunId, requesterId: input.requesterId, projectId: input.projectId, format: input.format, status: input.status, errorCode: input.errorCode ?? null, createdAt };
+}
+
+export async function listOwnedValidationExportAudits(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, validationRunId: string) {
+  const rows = await db.select().from(validationExportAudits).where(and(eq(validationExportAudits.requesterId, userId), eq(validationExportAudits.validationRunId, validationRunId))).orderBy(desc(validationExportAudits.createdAt), desc(validationExportAudits.id));
+  return rows.map(row => ({ auditId: row.auditId, validationRunId: row.validationRunId, requesterId: row.requesterId, projectId: row.projectId, format: row.format, status: row.status, errorCode: row.errorCode, createdAt: row.createdAt }));
 }
 
 export function validationExportPayload(row: PersistedValidationRunView) {

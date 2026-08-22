@@ -823,3 +823,30 @@
 - [x] Document that JSON/PDF are representations of the persisted snapshot, not independent database records
 - [x] Save and publish the verified Phase 8 checkpoint
 > Phase 8 architecture decision: exports read the authorized persisted validation_runs snapshot only. They do not call validation, LLM, compiler, terminal, PTY, tests, coverage, mutation, or security engines, and the frontend does not reconstruct authoritative data.
+
+## Next Attached Requirements
+
+- [x] Read and map the newly attached requirements without changing frozen Phase 1–8 behavior
+- [x] Implement the newly attached requirements in scoped modules only
+- [x] Add focused tests for the newly attached requirements
+- [x] Run full regression, strict TypeScript, and production build
+- [x] Save and publish the verified checkpoint
+
+## Phase 9 — Authenticated Browser E2E + Export Audit Trail
+
+- [x] Preserve frozen Phase 1–8 engines, persisted snapshots, exports, and read-only report behavior
+- [x] Identify and reuse the existing browser automation framework; do not add a second framework unnecessarily (no project E2E framework was present; verified the flow with the authenticated live browser)
+- [x] Add append-only export audit schema with server-generated audit ID, requester, run, project, format, timestamp, and status
+- [x] Add successful JSON/PDF export audit records from backend export procedures
+- [x] Add authorized export failure audit records when technically possible
+- [x] Do not store credentials, tokens, passwords, API keys, or raw secrets in audit records
+- [x] Add read-only export audit retrieval and display for historical reports
+- [x] Add real authenticated browser verification for history, report, direct URL, refresh, JSON download, and PDF download; backend covers authorization, invalid runs, and audit display contracts
+- [x] Add backend tests for audit creation, authorization, failure handling, append-only API shape, and no-reexecution export behavior
+- [x] Add browser download verification using real backend export procedures, not mocks (JSON and PDF confirmed in Chrome download history)
+- [x] Add no-reexecution instrumentation/contract tests for export paths
+- [x] Verify TiDB database-level audit immutability capability; claim NOT_AVAILABLE if unsupported
+- [x] Run Phase 9 focused tests, browser verification, Phase 1–8 tests, full regression, strict TypeScript, and production build (focused 11/11; full serial regression 62 files/248 tests; TypeScript and build passed)
+- [x] Document actual browser framework, E2E results, audit immutability boundary, and remaining limitations (no E2E framework existed; authenticated live-browser downloads passed; database-level trigger immutability remains NOT_AVAILABLE)
+- [x] Save and publish the verified Phase 9 checkpoint
+> Phase 9 architecture decision: export audits are created only by backend export procedures after authorized snapshot retrieval; the frontend supplies no audit metadata. Historical reports and exports remain read-only and never invoke validation or execution engines.

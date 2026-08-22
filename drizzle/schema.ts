@@ -232,6 +232,20 @@ export const validationRuns = mysqlTable("validation_runs", {
 
 export type ValidationRun = typeof validationRuns.$inferSelect;
 
+export const validationExportAudits = mysqlTable("validation_export_audits", {
+  id: int("id").autoincrement().primaryKey(),
+  auditId: varchar("auditId", { length: 96 }).notNull().unique(),
+  validationRunId: varchar("validationRunId", { length: 96 }).notNull(),
+  requesterId: int("requesterId").notNull(),
+  projectId: int("projectId"),
+  format: mysqlEnum("format", ["JSON", "PDF"]).notNull(),
+  status: mysqlEnum("status", ["SUCCESS", "FAILURE"]).notNull(),
+  errorCode: varchar("errorCode", { length: 64 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ValidationExportAudit = typeof validationExportAudits.$inferSelect;
+
 export const projectRecovery = mysqlTable("project_recovery", {
   id: int("id").autoincrement().primaryKey(),
   projectId: int("projectId").notNull(),
