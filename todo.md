@@ -795,3 +795,17 @@
 - [x] Save and publish the verified Phase 7 checkpoint
 > Phase 7 architecture decision: persist a complete backend-generated snapshot beside existing workflow records, reuse the existing database and ownership checks, and reopen reports from stored JSON snapshots rather than invoking current scoring or validation engines.
 > Phase 7 integrity decision: completed records have create/read/list access only. No update/delete procedure is exposed; immutability is enforced at the application service layer unless database permissions/constraints are separately verified.
+
+## Phase 7.1 — Database Immutability + Direct Validation URL Verification
+
+- [x] Audit actual database technology, ORM, migrations, validation_runs schema, and transaction behavior
+- [x] Preserve Phase 1–7 engines and application-service immutability
+- [x] Verify database trigger capability; TiDB Serverless rejected CREATE TRIGGER syntax, so database-level immutability is NOT_AVAILABLE and is not claimed
+- [x] Add real database integration tests for validation snapshot persistence, retrieval, history, latest lookup, and trigger capability reporting
+- [x] Add direct `/validation/:validationRunId` routing with refresh/deep-link-safe stored-snapshot loading
+- [x] Change validation history rows to direct historical report links without revalidation
+- [x] Add Phase 7.1 backend contract and direct-report verification coverage
+- [x] Run Phase 7.1 focused tests, full regression, strict TypeScript, and production build (focused 4/4; full serial regression 60 files/244 tests; TypeScript and build passed)
+- [x] Document application-level immutability PASS and database-level immutability NOT_AVAILABLE
+- [x] Save and publish the verified Phase 7.1 checkpoint
+> Phase 7.1 database finding: the connected database reports `8.0.11-TiDB-v8.5.3-serverless`; CREATE TRIGGER was attempted and rejected by the provider. The system therefore retains application-service append-only protection and does not claim database-level immutability.

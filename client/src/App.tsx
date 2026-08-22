@@ -6,9 +6,10 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
+import ValidationRunPage from "./pages/ValidationRunPage";
 
 function Router() {
-  return <Switch><Route path="/dashboard" component={Dashboard} /><Route path="/" component={Home} /><Route path="/404" component={NotFound} /><Route component={NotFound} /></Switch>;
+  return <Switch><Route path="/dashboard" component={Dashboard} /><Route path="/validation/:validationRunId" component={ValidationRunPage} /><Route path="/" component={Home} /><Route path="/404" component={NotFound} /><Route component={NotFound} /></Switch>;
 }
 
 export default function App() {
