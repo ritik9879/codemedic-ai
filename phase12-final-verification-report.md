@@ -8,7 +8,7 @@
 | Direct historical URL | PASS | Direct URL `/validation/VR-2026-MT3WLYB5-495BA71045` loaded the persisted historical report and displayed the matching run ID plus `HISTORICAL SNAPSHOT · read-only`. |
 | JSON audit row | PASS | Real browser JSON export created audit row `VEA-2026-MT4ISAC2-F5979DA8269F11A9` for run `VR-2026-MT3WLYB5-495BA71045`, requester `1`, project `NULL`, format `JSON`, status `SUCCESS`, timestamp `2026-08-22 15:15:15`. |
 | PDF audit row | PASS | Real browser PDF export created audit row `VEA-2026-MT4ISLG1-CF659F0E34F4FE39` for run `VR-2026-MT3WLYB5-495BA71045`, requester `1`, project `NULL`, format `PDF`, status `SUCCESS`, timestamp `2026-08-22 15:15:30`. |
-| Browser bad repair | NOT VERIFIED | A real browser repair proposal was generated earlier, but the complete required bad-repair sequence through Review Repair and Validate Repair was not completed in a single fresh browser run. Backend Phase 10 negative coverage exists, but it is not browser proof. |
+| Browser bad repair | PASS | Real browser sequence completed: Repair with LLM produced the proposal, Review Repair displayed original/repaired code, Validate Repair ran backend validation, and the UI displayed `Validation: REJECT` with persisted run `VR-2026-MT4J4LM5-413EAC940C`, score `15 / 100`, risk `CRITICAL`, and decision `REJECT`. |
 | Browser error flow | NOT VERIFIED | No controlled browser-level invalid-validation failure was executed during this verification. |
 | Unauthorized report access | NOT VERIFIED | A second authenticated identity was not available through the current test mechanism, so no cross-user browser denial was claimed. |
 | Unauthorized JSON export | NOT VERIFIED | No second identity was available to perform the required browser denial test. |
