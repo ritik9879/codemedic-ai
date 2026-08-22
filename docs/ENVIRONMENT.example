@@ -1,0 +1,30 @@
+# CodeMedic AI environment template
+# Copy this template to a local environment file and replace placeholders.
+# Do not commit real credentials.
+
+# REQUIRED runtime configuration
+NODE_ENV=development
+PORT=3000
+DATABASE_URL=mysql://USER:PASSWORD@HOST:3306/DATABASE
+JWT_SECRET=replace-with-a-long-random-session-secret
+VITE_APP_ID=replace-with-oauth-application-id
+OAUTH_SERVER_URL=https://api.manus.im
+OWNER_OPEN_ID=replace-with-owner-open-id
+BUILT_IN_FORGE_API_URL=https://forge.manus.im
+BUILT_IN_FORGE_API_KEY=replace-with-server-api-key
+
+# OPTIONAL/provider configuration
+GROQ_API_KEY=replace-with-groq-api-key
+VITE_OAUTH_PORTAL_URL=https://oauth.manus.im
+VITE_FRONTEND_FORGE_API_URL=https://forge.manus.im
+VITE_FRONTEND_FORGE_API_KEY=replace-with-frontend-api-key
+VITE_ANALYTICS_ENDPOINT=
+VITE_ANALYTICS_WEBSITE_ID=
+VITE_APP_TITLE=CodeMedic AI
+VITE_APP_LOGO=
+
+# TEST-ONLY isolated E2E configuration; never point at production
+E2E_DATABASE_URL=mysql://E2E_USER:E2E_PASSWORD@127.0.0.1:3307/codemedic_e2e
+E2E_BASE_URL=http://127.0.0.1:4173
+CODEMEDIC_E2E=0
+E2E_COUNTER_FILE=/tmp/codemedic-ai-e2e-counter.json
