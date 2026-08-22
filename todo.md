@@ -924,6 +924,21 @@
 - [x] Verify unauthorized and cross-project browser access with a deterministic second test identity; NOT VERIFIED because no safe deterministic User B browser mechanism exists in the frozen auth infrastructure and no real credentials were used
 - [x] Add temporary test-only no-revalidation execution-count instrumentation, run the required historical-route/export checks, remove instrumentation, and report counts; NOT VERIFIED because adding a browser-visible counter would require new test infrastructure and no fabricated counts were recorded
 - [x] Run focused browser Phase 12 checks, terminal tests, full regression, strict TypeScript, and production build; browser gap results remain NOT VERIFIED, terminal 15/15, regression 257/257, TypeScript 0 errors, build PASS
+- [x] Audit package manager, runtime, tests, browser tooling, ORM, migrations, auth, env conventions, and container support
+- [x] Select a disposable E2E database strategy and add fail-fast production-target safety guards
+- [x] Add real-schema E2E migration/reset/seed procedures with deterministic User A/User B and Project A/Project B data
+- [x] Configure one browser automation framework with isolated contexts and safe artifacts
+- [x] Add test-only real authentication fixtures and authoritative validation execution counter
+- [x] Write and run the full authorization, export, cross-project, no-revalidation, and negative-control E2E matrix
+- [x] Remove temporary infrastructure or retain it only in isolated E2E support; retained only as E2E support, with runtime artifacts outside the project
+- [x] Run terminal tests, full regression, strict TypeScript, production build, and update the mandatory report
+- [x] Audit safe isolated database and browser-authentication options without touching production authorization
+- [x] Design a disposable deterministic User A/User B E2E environment and authoritative validation counter
+- [x] Write focused isolated-harness tests before implementation
+- [x] Implement and execute real two-context authorization, export, cross-project, no-revalidation, and negative-control browser tests; Playwright 1 passed in 8.3s
+- [x] Remove temporary infrastructure or retain it only as isolated E2E support
+- [x] Re-run terminal suite, full regression, strict TypeScript, and production build
+- [x] Rewrite the mandatory Phase 12 report with actual evidence and final status
 - [x] Implement disposable local/browser-E2E-only User B authentication fixture without production impersonation or real credentials; NOT VERIFIED because no safe isolated test database/browser harness is available and no production impersonation route was added
 - [x] Implement temporary authoritative validation execution counter for E2E only; NOT VERIFIED because adding a browser-visible counter would require new test infrastructure and no fabricated counter was used
 - [x] Add focused tests before running the new authorization and no-revalidation flows; NOT VERIFIED because the required isolated browser fixture/counter could not be safely implemented without changing frozen production boundaries

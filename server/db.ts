@@ -183,12 +183,21 @@ export function createValidationRunId() {
   return `VR-${new Date().getUTCFullYear()}-${Date.now().toString(36).toUpperCase()}-${randomBytes(5).toString("hex").toUpperCase()}`;
 }
 
+export function decodeStoredJson<T>(value: unknown): T {
+  if (typeof value !== "string") return value as T;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    throw new Error("Invalid stored JSON");
+  }
+}
+
 function evidenceByCategory(result: ValidationDecisionResult, category: string) {
   return result.normalizedEvidence.filter(item => item.category === category);
 }
 
 function toValidationRunView(row: ValidationRun): PersistedValidationRunView {
-  return { ...row, result: row.snapshot as ValidationDecisionResult };
+  return { ...row, result: decodeStoredJson<ValidationDecisionResult>(row.snapshot) };
 }
 
 export async function persistValidationRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: PersistedValidationRunInput) {

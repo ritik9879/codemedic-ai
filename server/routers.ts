@@ -24,6 +24,7 @@ import { runMutationEngine, mutationResultToValidationEvidence } from "./validat
 import { buildValidationResult, createDecision } from "./validation/contracts";
 import { analyzeIndependentSecurity, securityResultToValidationEvidence, toDecisionSecurityResult } from "./security/engine";
 import { buildValidationDecision, type DecisionPolicy } from "./validation/decisionEngine";
+import { incrementAuthoritativeValidationExecution } from "./e2e/executionCounter";
 
 const language = z.enum(["python", "c", "cpp", "javascript", "typescript", "java"]);
 const repairModel = z.enum(SUPPORTED_REPAIR_MODELS);
@@ -122,6 +123,7 @@ export const appRouter = router({
     }),
     validationDecision: protectedProcedure.input(z.object({ language, projectId: z.number().int().positive().optional(), repairId: z.string().max(96).optional(), files: fileListInput, stdin: z.string().max(20_000).default(""), policy: z.object({ requiredEvidence: z.array(z.enum(["FUNCTIONAL", "COMPILATION", "EXECUTION", "REGRESSION", "COVERAGE", "MUTATION", "SECURITY"])).optional(), requiredScore: z.number().int().min(0).max(100).optional(), maximumAcceptableRisk: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(), blockCriticalSecurity: z.boolean().optional(), blockCompilationFailure: z.boolean().optional(), blockFunctionalFailure: z.boolean().optional(), blockRegressionFailure: z.boolean().optional() }).default({}) })).mutation(async ({ ctx, input }) => {
       admitUserRequest(ctx.user.id);
+      await incrementAuthoritativeValidationExecution();
       if (input.projectId && !await getOwnedProject(ctx.user.id, input.projectId)) throw new Error("Project not found");
       const sourceContext = input.files.map(file => ({ path: file.path, content: file.content, language: file.language }));
       const legacy = await buildValidationEvidence(input.language as RuntimeLanguage, sourceContext, input.stdin);

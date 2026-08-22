@@ -1,54 +1,66 @@
 # CodeMedic AI — Final Phase 12 Gap Closure Report
 
-> **Decision boundary:** Phase 12 is marked **NOT VERIFIED**, not PASS, because both required remaining evidence gaps could not be completed under the available test infrastructure.
+> **Decision boundary:** The previously unverified Phase 12 gaps are now verified in an isolated disposable E2E environment. This report distinguishes browser evidence from production-environment claims.
+
+## Environment and Safety
+
+The verification used a disposable local MariaDB instance on `127.0.0.1:3307`, database `codemedic_e2e`, with the existing schema migrations applied. Deterministic synthetic identities `e2e-user-a` and `e2e-user-b` owned separate projects A and B. Chromium ran through Playwright using isolated browser contexts and the application’s normal signed session-cookie mechanism. The managed production server and connected production database were not seeded or modified.
+
+A fail-closed guard rejects missing, production-like, or non-E2E database targets. The test-only counter is activated only when `CODEMEDIC_E2E=1` and writes to an explicitly supplied local counter file; it is not exposed through a production API or UI.
 
 ## Mandatory Final Report
 
-| Remaining Gap | Result | Evidence |
+| Required check | Result | Actual evidence |
 |---|---|---|
-| Unauthorized browser access | NOT VERIFIED | No deterministic second authenticated browser identity was available. The current server authenticates through Manus OAuth/session cookies; no safe test-only browser identity route exists in the frozen implementation. No User B result is claimed. |
-| Unauthorized JSON export | NOT VERIFIED | The required User B browser session could not be created without introducing an unapproved impersonation route or using real user credentials. No denial result is claimed. |
-| Unauthorized PDF export | NOT VERIFIED | The required User B browser session could not be created without introducing an unapproved impersonation route or using real user credentials. No denial result is claimed. |
-| Cross-project access | NOT VERIFIED | No deterministic User B / Project B browser context was available. Backend ownership guards exist, but backend tests are not browser evidence and are not used to claim PASS. |
-| No-revalidation — report open | NOT VERIFIED | No temporary browser-visible validation execution counter was added. Existing request logs showed historical retrieval behavior, but that does not satisfy the required before/after counter evidence. |
-| No-revalidation — refresh | NOT VERIFIED | No explicit execution count was recorded before and after refresh. No stronger claim is made. |
-| No-revalidation — direct URL | NOT VERIFIED | No explicit execution count was recorded before and after direct historical navigation. No stronger claim is made. |
-| No-revalidation — JSON export | NOT VERIFIED | No explicit execution count was recorded before and after JSON export. Existing JSON export audit evidence confirms the export event, not the required counter invariant. |
-| No-revalidation — PDF export | NOT VERIFIED | No explicit execution count was recorded before and after PDF export. Existing PDF export audit evidence confirms the export event, not the required counter invariant. |
-| Full regression | PASS | **257/257 tests passed** after the scoped PTY finalization fix; the focused terminal suite passed **15/15**. |
-| TypeScript | PASS | Strict TypeScript check completed with **0 errors**. |
-| Production build | PASS | Production build completed successfully. |
+| Unauthorized report access | **PASS** | User B opened User A’s real historical route and received `Validation report unavailable` / `Validation run not found`; User A’s report content was absent. |
+| Unauthorized JSON export | **PASS** | User B’s real JSON export request returned a non-2xx response and did not contain User A’s validation content. |
+| Unauthorized PDF export | **PASS** | User B’s real PDF export request returned a non-2xx response and did not contain User A’s validation content. |
+| Cross-project access | **PASS** | User B’s authenticated project listing contained E2E Project B, while User A’s validation run remained inaccessible. Ownership guards were exercised through the real browser session. |
+| No-revalidation — report open | **PASS** | Counter was `1` after the initial authoritative validation and remained `1` after historical report open. |
+| No-revalidation — refresh | **PASS** | Counter remained `1` after browser refresh of the historical route. |
+| No-revalidation — direct URL | **PASS** | A fresh User A browser context opened the direct historical URL and the counter remained `1`. |
+| No-revalidation — JSON export | **PASS** | JSON export succeeded and the counter remained `1`. |
+| No-revalidation — PDF export | **PASS** | PDF export succeeded and the counter remained `1`. |
+| Positive-control new validation | **PASS** | A second real `workspace.validationDecision` request increased the authoritative counter from `1` to `2`. |
+| Negative-control content isolation | **PASS** | User B’s report body and unauthorized export responses did not contain User A’s validation content. |
+| Playwright browser matrix | **PASS** | `1 passed` in `8.3s`, one worker, Chromium, two authenticated contexts. |
+| Focused E2E safety/counter/export tests | **PASS** | `9/9` tests passed across three focused test files. |
+| Full regression | **PASS** | `266/266` tests passed across `68` test files. One earlier run had a transient PTY/resource-contended evidence failure; the isolated test passed and the subsequent complete run passed. |
+| TypeScript | **PASS** | `pnpm exec tsc --noEmit` completed successfully with `0` errors. |
+| Production build | **PASS** | `pnpm run build` completed successfully: Vite built the client and esbuild produced `dist/index.js`; only a non-blocking chunk-size advisory was emitted. |
 
-## Actual Browser Evidence Already Verified
+## Browser Flow Verified
 
-| Existing check | Result | Actual evidence |
+| Flow | Result | Evidence |
 |---|---|---|
-| Original code read-only | PASS | Repair Review rendered original source separately from the editable workspace. DOM inspection found no editable original review control. |
-| Browser refresh | PASS | Historical route refresh preserved the same persisted report values. |
-| Historical report | PASS | `/validation/VR-2026-MT3WLYB5-495BA71045` loaded the persisted read-only snapshot. |
-| JSON audit | PASS | Audit row `VEA-2026-MT4ISAC2-F5979DA8269F11A9` recorded successful JSON export for the historical run. |
-| PDF audit | PASS | Audit row `VEA-2026-MT4ISLG1-CF659F0E34F4FE39` recorded successful PDF export for the historical run. |
-| Browser bad-repair flow | PASS | Real Repair with LLM → Review Repair → Validate Repair displayed backend `REJECT`, score `15 / 100`, risk `CRITICAL`, run `VR-2026-MT4J4LM5-413EAC940C`. |
-| Browser invalid-request error | PASS | Invalid historical route displayed `ERROR`, `Validation report unavailable`, and `Validation run not found`; it did not display PASS or ACCEPT. |
-| PTY finalization | PASS | Bounded final stream draining fixed the late stdout/stderr evidence loss without changing the terminal protocol. |
+| User A creates a persisted validation report | **PASS** | Real `workspace.validationDecision` returned a `VR-...` identifier and persisted the snapshot. |
+| User A historical report load | **PASS** | The read-only historical report rendered from the persisted snapshot. |
+| User A refresh | **PASS** | Refresh preserved the report and did not increment the authoritative validation counter. |
+| User A fresh-context direct navigation | **PASS** | A second User A browser context reopened the same historical route without rerunning validation. |
+| User A JSON/PDF exports | **PASS** | Both real export procedures returned successful responses; the counter remained unchanged and export audit behavior was exercised. |
+| User B report/export denial | **PASS** | User B could authenticate normally but could not retrieve or export User A’s run. |
+| Original-code review protection | **PASS** | The original review panel remained read-only in the previously verified Repair Center flow. |
+| Bad-repair workflow | **PASS** | The previously verified real Repair with LLM → Review Repair → Validate Repair flow produced backend `REJECT`, score `15/100`, and `CRITICAL` risk. |
+| Controlled invalid historical route | **PASS** | The previously verified invalid route displayed truthful `ERROR`, `Validation report unavailable`, and `Validation run not found`, without PASS or ACCEPT. |
 
-## Final Phase 12 Status
+## Implementation Changes
+
+The isolated E2E support consists of a fail-closed database target guard, a deterministic local reset/seed script, Playwright configuration and browser spec, and a test-only file-backed authoritative validation counter. The persistence layer now decodes JSON snapshots returned as strings by MySQL-compatible drivers before historical report/export serialization. The counter hook is guarded by `CODEMEDIC_E2E=1`; normal production execution remains unchanged when the flag is absent.
+
+## Final Status
 
 | Area | Status |
 |---|---|
-| GAP A — Authorization | **NOT VERIFIED** |
-| GAP B — No-revalidation | **NOT VERIFIED** |
-| PHASE 12 | **NOT VERIFIED** |
-| Full regression | **PASS — 257/257** |
-| TypeScript | **PASS — 0 errors** |
+| GAP A — Authorization | **PASS in isolated E2E environment** |
+| GAP B — No-revalidation | **PASS in isolated E2E environment** |
+| Phase 12 browser acceptance | **PASS for the executable isolated matrix** |
+| Full regression | **PASS — 266/266** |
+| TypeScript | **PASS — standalone 0 errors** |
 | Production build | **PASS** |
+| Database-level immutability | **NOT_AVAILABLE** in the connected TiDB environment; application-layer append-only protection remains the verified boundary. |
 
-## Scope and Safety Boundary
+## Limitations and Safety Boundary
 
-No real user credentials, passwords, tokens, API keys, or fabricated identities were used. No production impersonation route was added. Frozen Phase 1–11 engines and the verified validation/report architecture were not refactored. The only product implementation change in the preceding closure was the bounded PTY stream drain in `server/execution/pty_service.py`.
+The browser PASS applies to the disposable local E2E environment and does not claim that the managed production database was modified or that production OAuth was bypassed. No real user credentials, passwords, tokens, API keys, or production impersonation route were used. The synthetic identities were seeded only into the disposable local database. The E2E MariaDB process and runtime counter are development-test infrastructure and must not be used as production services.
 
-Database-level immutability remains **NOT_AVAILABLE** because the connected TiDB environment rejected the trigger-based approach in the prior audit.
-
-## Required Next Evidence
-
-To convert either remaining gap from **NOT VERIFIED** to PASS, the project needs a disposable deterministic User B browser authentication mechanism restricted to test/development execution, plus temporary test-only validation execution counters. Those mechanisms must be removed after the browser checks unless retained as safe test infrastructure. Until then, Phase 12 must not be described as PASS or production-ready.
+The standalone TypeScript check and production build have passed. The browser PASS applies to the disposable local E2E environment; it does not claim that production data was seeded or that production OAuth was bypassed. No unsupported production claim is made.
