@@ -1229,3 +1229,13 @@
 - [x] Preserve individual PASS evidence: RepairCenter 2/2, language kernel 5/5, performance 2/2, ProcessSupervisor 2/2, compiler-terminal 15/15, Phase 10 4/4
 - [x] Update aggregate-capacity report with exact evidence and PASS/FAIL/NOT VERIFIED status
 - [x] Stop before browser verification because aggregate regression remains unresolved; no Phase 4, debugger, or notebook work started
+
+## High-Capacity CI Regression Verification — pasted_content_41
+
+- [x] Record OS, CPU, memory, process limit, PID capacity, namespace availability, and worker configuration
+- [x] Determine high-capacity runner status: NOT AVAILABLE in current session
+- [x] Do not rerun concurrent PTY because required runner is unavailable; existing result remains FAIL
+- [x] Do not rerun full regression because required runner is unavailable; existing complete summary remains FAIL and later attempt NOT VERIFIED
+- [x] Do not rerun release gates in unavailable runner; prior evidence preserved
+- [x] Update final report with exact environment evidence and PASS/FAIL/NOT VERIFIED status
+- [x] Stop with HIGH-CAPACITY RUNNER NOT AVAILABLE; browser verification remains blocked and no Phase 4/debugger/notebook work started
