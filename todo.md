@@ -1050,4 +1050,4 @@
 - [x] Run complete regression with exact files/tests/pass/fail/skip/duration results; isolated run exceeded its bound without a suite summary and remains NOT VERIFIED
 - [x] Run strict TypeScript and production build; TypeScript 0 errors and production build PASS
 - [x] Write the restoration report with PASS/FAIL/NOT_VERIFIED evidence and no fabricated claims in docs/IDE-PHASE2-PTY-REGRESSION-RESTORATION.md
-- [ ] Save and publish the restoration checkpoint without starting Phase 3 or adding debugger features
+- [x] Save and publish the restoration checkpoint without starting Phase 3 or adding debugger features; published version 4fe1c4ce
