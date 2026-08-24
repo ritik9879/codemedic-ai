@@ -14,7 +14,7 @@
 - [x] Document docs/IDE-EXECUTION-KERNEL.md
 - [x] Add focused tests for the remaining kernel gaps, then run focused kernel tests, TypeScript, and production build; functional focused 21/21, isolated performance 2/2, live resize 1/1, TypeScript 0 errors, build PASS; broader regression NOT_VERIFIED due known external Groq 403 and sandbox process-capacity contention
 - [x] Update final kernel report with live resize evidence and corrected focused-test count
-- [ ] Save and publish a post-kernel checkpoint after recording the final regression limitations
+- [x] Save and publish a post-kernel checkpoint after recording the final regression limitations; published version 852f7d41
 
 - [x] Document the production architecture and data flow before implementation
 - [x] Document the project folder structure and backend design
