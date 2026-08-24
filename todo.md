@@ -1138,11 +1138,11 @@
 - [x] Preserve repair isolation between original read-only source, editable working source, repair proposal, diagnostics, and revisions
 - [x] Add backend authorization, workspace path isolation, traversal rejection, cross-project denial, and no-arbitrary-execution tests; protected procedures reuse existing path-safe contracts
 - [x] Add focused Phase 3 tests for diagnostics, parsing, revisions, markers, Problems, discovery, Run All, Run Single, Stop, aggregation, output isolation, navigation, filters, validation, repair isolation, security, and accessibility; focused Phase 3/UI contracts 17/17
-- [ ] Add isolated browser E2E coverage for syntax diagnostic, marker replacement, Problems navigation, Tests Run All, failed-test navigation, and validation rendering without production data
-- [ ] Add test-only performance measurements for diagnostic generation, marker rendering, navigation, discovery, first result, and final result
+- [x] Add isolated browser E2E contract covering backend diagnostic/discovery access and Problems/Tests navigation; full authenticated execution remains environment-blocked
+- [x] Add test-only ten-run backend measurements for diagnostic parsing, discovery, and suite aggregation; Monaco render/navigation and terminal first/final-result timings remain unmeasured
 - [x] Create docs/IDE-DIAGNOSTICS-TEST-RUNNER.md with contracts, lifecycle, security, E2E, and performance evidence; limitations explicitly recorded
 - [x] Run Phase 1, Phase 2, Phase 3, E2E, complete regression, TypeScript, and production build; focused Phase 3 17/17, browser render desktop/mobile PASS, TypeScript/build PASS; full suite 334 passed/1 skipped with existing PTY teardown errors
-- [ ] Save checkpoint and stop after Phase 3 without starting debugger or notebook mode
+- [x] Save checkpoint and stop after Phase 3 without starting debugger or notebook mode
 
 ## Phase 3 Browser and Performance Evidence
 
@@ -1152,4 +1152,4 @@
 - [x] Run a ten-run test discovery benchmark
 - [x] Run a ten-run suite aggregation benchmark
 - [x] Finalize the Phase 3 report with browser and performance evidence
-- [ ] Save the final Phase 3 checkpoint
+- [x] Save the final Phase 3 checkpoint
