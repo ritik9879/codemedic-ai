@@ -9,6 +9,11 @@ export type VersionLine = { type: "ADDED" | "REMOVED" | "UNCHANGED"; line: numbe
 export type WorkspaceChildClassification = { directories: string[]; files: string[] };
 type ProjectDatabase = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
+export function decodeProjectSnapshot(value: unknown): ProjectSnapshot {
+  if (typeof value !== "string") return value as ProjectSnapshot;
+  return JSON.parse(value) as ProjectSnapshot;
+}
+
 export function normalizeWorkspacePath(path: string): string {
   if (typeof path !== "string" || path.length === 0 || path.length > 240 || path.startsWith("/") || path.includes("\\") || path.includes("\0") || !/^[A-Za-z0-9._/-]+$/.test(path)) throw new Error("Unsafe workspace path");
   const segments = path.split("/").filter(segment => segment !== ".");
@@ -74,7 +79,7 @@ export async function getLatestProjectRecovery(userId: number, projectId: number
 export async function recoverLatestProject(userId: number, projectId: number) {
   const recovery = await getLatestProjectRecovery(userId, projectId);
   if (!recovery) return undefined;
-  const snapshot = recovery.snapshot as unknown as ProjectSnapshot;
+  const snapshot = decodeProjectSnapshot(recovery.snapshot);
   await replaceProjectFiles(projectId, snapshot.files, snapshot.activePath);
   const db = await requireDatabase(await getDb());
   await db.update(projects).set({ name: snapshot.projectName }).where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
@@ -156,7 +161,7 @@ export async function restoreProjectVersion(userId: number, projectId: number, v
   const rows = await db.select().from(projectVersions).where(and(eq(projectVersions.id, versionId), eq(projectVersions.projectId, projectId), eq(projectVersions.userId, userId))).limit(1);
   const version = rows[0];
   if (!version) return undefined;
-  const snapshot = version.snapshot as unknown as ProjectSnapshot;
+  const snapshot = decodeProjectSnapshot(version.snapshot);
   await db.update(projects).set({ name: snapshot.projectName }).where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
   await replaceProjectFiles(projectId, snapshot.files, snapshot.activePath);
   return getOwnedProjectBundle(userId, projectId);
@@ -204,8 +209,10 @@ export async function compareProjectVersions(userId: number, projectId: number, 
   const db = await requireDatabase(await getDb());
   if (!await getOwnedProject(userId, projectId)) return undefined;
   const rows = await db.select().from(projectVersions).where(and(eq(projectVersions.projectId, projectId), eq(projectVersions.userId, userId)));
-  const before = rows.find(row => row.id === beforeVersionId)?.snapshot as unknown as ProjectSnapshot | undefined;
-  const after = rows.find(row => row.id === afterVersionId)?.snapshot as unknown as ProjectSnapshot | undefined;
+  const beforeValue = rows.find(row => row.id === beforeVersionId)?.snapshot;
+  const afterValue = rows.find(row => row.id === afterVersionId)?.snapshot;
+  const before = beforeValue === undefined ? undefined : decodeProjectSnapshot(beforeValue);
+  const after = afterValue === undefined ? undefined : decodeProjectSnapshot(afterValue);
   if (!before || !after) return undefined;
   const oldFiles = new Map(before.files.map(file => [file.path, file]));
   const newFiles = new Map(after.files.map(file => [file.path, file]));

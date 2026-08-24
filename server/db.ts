@@ -197,7 +197,12 @@ function evidenceByCategory(result: ValidationDecisionResult, category: string) 
 }
 
 function toValidationRunView(row: ValidationRun): PersistedValidationRunView {
-  return { ...row, result: decodeStoredJson<ValidationDecisionResult>(row.snapshot) };
+  return {
+    ...row,
+    validationScore: decodeStoredJson<ValidationDecisionResult["validationScore"]>(row.validationScore),
+    riskAssessment: decodeStoredJson<ValidationDecisionResult["riskAssessment"]>(row.riskAssessment),
+    result: decodeStoredJson<ValidationDecisionResult>(row.snapshot),
+  };
 }
 
 export async function persistValidationRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, input: PersistedValidationRunInput) {
@@ -245,7 +250,7 @@ export async function getOwnedValidationRun(db: NonNullable<Awaited<ReturnType<t
 
 export async function listOwnedValidationRuns(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, projectId?: number) {
   const rows = await db.select().from(validationRuns).where(projectId ? and(eq(validationRuns.userId, userId), eq(validationRuns.projectId, projectId)) : eq(validationRuns.userId, userId)).orderBy(desc(validationRuns.createdAt));
-  return rows.map(row => ({ validationRunId: row.validationRunId, projectId: row.projectId, status: row.status, decision: row.decision, methodologyVersion: row.methodologyVersion, policyVersion: row.policyVersion, engineVersion: row.engineVersion, createdAt: row.createdAt, completedAt: row.completedAt, validationScore: row.validationScore as ValidationDecisionResult["validationScore"], riskAssessment: row.riskAssessment as ValidationDecisionResult["riskAssessment"] } satisfies ValidationRunSummary));
+  return rows.map(row => ({ validationRunId: row.validationRunId, projectId: row.projectId, status: row.status, decision: row.decision, methodologyVersion: row.methodologyVersion, policyVersion: row.policyVersion, engineVersion: row.engineVersion, createdAt: row.createdAt, completedAt: row.completedAt, validationScore: decodeStoredJson<ValidationDecisionResult["validationScore"]>(row.validationScore), riskAssessment: decodeStoredJson<ValidationDecisionResult["riskAssessment"]>(row.riskAssessment) } satisfies ValidationRunSummary));
 }
 
 export async function getLatestOwnedValidationRun(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, userId: number, projectId?: number) {

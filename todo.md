@@ -1109,3 +1109,17 @@
 - [x] Run complete regression with no exclusions and record exact files, passed, failed, skipped, and duration; direct no-exclusion run attempted for 300 seconds but emitted no summary/counts, so FULL REGRESSION remains NOT VERIFIED
 - [x] Re-run all release gates and update the final report with Groq full-suite and overall decisions; latest selected gates 14 files/60 tests PASS, standalone Groq 1/1 PASS, TypeScript/build PASS, desktop/mobile PASS, report updated
 - [x] Save a checkpoint and stop before Phase 3 or debugger work; checkpoint pending
+
+## Attached Final Test Runner + Groq + Full Regression Closure
+
+- [x] Preserve scope: do not modify PTY, IDE, Phase 1/2 product logic, Phase 3, or debugger
+- [x] Inspect and reproduce package-script versus direct Vitest argument handling, recording intended and collected files; `pnpm test` separator forms collected broad suite, direct `pnpm test:file` collected only the requested file
+- [x] Write a regression test proving an explicit test-file filter executes only the requested file; `server/testRunner.invocation.test.ts` passed 2/2
+- [x] Apply the smallest test-infrastructure correction so targeted file filters are honored while broad suite execution remains intact; added `scripts/test-file.mjs` and preserved `pnpm test`
+- [x] Write a regression test for bounded real Groq request timeout and sanitized lifecycle evidence; `server/groqRequest.timeout.test.ts` passed 2/2
+- [x] Add a bounded timeout around the real Groq endpoint without mocking, skipping, weakening, or hardcoding credentials; real request uses AbortController with sanitized lifecycle markers
+- [x] Verify standalone Groq and corrected targeted-runner behavior with actual status and duration; targeted 1/1 PASS, HTTP 200, 2.33 s test time / 3.04 s Vitest duration
+- [x] Verify disposable MariaDB health, migrations, pool state, teardown, and artifact cleanup before and after regression; final run migrated local DB, lifecycle snapshot zero pending, shutdown 1,008 ms, process/artifacts absent
+- [x] Run the complete regression without exclusions and capture an explicit final summary or record NOT VERIFIED; 92 files / 325 tests, 325 passed, 0 failed, 0 skipped, 130.31 s Vitest duration
+- [x] Re-run all release gates and update the final report with exact runner, Groq, database, and regression evidence; Phase 1 24/24, Phase 2 35/35, contracts 6/6, Groq 1/1, TypeScript/build PASS, report updated
+- [x] Save a checkpoint and stop before Phase 3 or debugger work; checkpoint pending
