@@ -1072,4 +1072,4 @@
 - [x] Re-run and preserve OS cleanup 5/5 evidence for normal exit, Ctrl+C, timeout, manual stop, and WebSocket disconnect; all five process-table assertions reported ABSENT=true
 - [x] Re-run Phase 1 focused, Phase 2 focused, strict TypeScript, production build, desktop browser, and mobile browser verification; Phase 1/lifecycle 24/24, Phase 2 35/35, TypeScript 0 errors, build PASS, desktop/mobile PASS
 - [x] Update the final report with exact test files, counts, durations, Groq result, and PASS/READY WITH LIMITATIONS/NOT VERIFIED decisions in docs/IDE-PHASE2-PTY-REGRESSION-FIX-REPORT.md
-- [ ] Save the attached-requirements checkpoint and stop before Phase 3 or debugger work
+- [x] Save the attached-requirements checkpoint and stop before Phase 3 or debugger work; published version a13ee33a
