@@ -1293,3 +1293,4 @@
 - [x] Update the evidence report and stop after CI setup/verification
 
 - [x] Fix CI bootstrap by removing premature actions/setup-node pnpm cache resolution; local workflow validation passes
+- [ ] Fix CI schema command: explicit drizzle-kit CLI flags discarded configured DATABASE_URL on the GitHub runner; rerun the real workflow

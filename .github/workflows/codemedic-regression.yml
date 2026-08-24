@@ -74,7 +74,7 @@ jobs:
       - name: Apply disposable schema
         env:
           DATABASE_URL: ${{ env.CI_DATABASE_URL }}
-        run: pnpm exec drizzle-kit push --dialect mysql --schema drizzle/schema.ts --force
+        run: pnpm exec drizzle-kit push --config=drizzle.config.ts --force
 
       - name: Seed deterministic disposable E2E data
         env:
