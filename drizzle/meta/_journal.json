@@ -85,6 +85,13 @@
       "when": 1787373446753,
       "tag": "0011_handy_black_panther",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1787556897667,
+      "tag": "0012_rare_shiva",
+      "breakpoints": true
     }
   ]
 }

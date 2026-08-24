@@ -13,7 +13,7 @@ import { buildValidationEvidence } from "./validation/evidence";
 import { runValidationEngine } from "./validation/engine";
 import { validateBasic } from "./validation/basic";
 import { analyzeSecurityReport } from "./security/analyzer";
-import { compareProjectVersions, createProject, createProjectVersion, deleteProject, duplicateProject, getLatestProjectRecovery, getOwnedProject, getOwnedProjectBundle, getProjectHistory, listOwnedProjects, recoverLatestProject, renameProject, restoreProjectVersion, saveProject, saveProjectRecovery, searchOwnedProjects, type ProjectFileInput } from "./project";
+import { classifyWorkspaceChildren, compareProjectVersions, createProject, createProjectDirectory, createProjectFile, createProjectVersion, deleteProject, deleteProjectDirectory, deleteProjectFile, duplicateProject, getLatestProjectRecovery, getOwnedProject, getOwnedProjectBundle, getProjectHistory, getProjectWorkspace, listOwnedProjects, normalizeWorkspacePath, readProjectFile, recoverLatestProject, renameProject, renameProjectDirectory, renameProjectFile, restoreProjectVersion, saveProject, saveProjectRecovery, searchOwnedProjects, writeProjectFile, type ProjectFileInput } from "./project";
 import { getDashboardAnalytics } from "./operations/analyticsService";
 import { createStructuredLog } from "./operations/monitoring";
 import { runIntegratedWorkflow } from "./workflow/integrated";
@@ -47,6 +47,8 @@ const fileListInput = z.array(fileInput).min(1).max(20).superRefine((files, ctx)
 const sessionInput = z.object({ title: z.string().min(1).max(160), language, files: fileListInput, activePath: z.string().optional() });
 const projectFileListInput = z.array(fileInput).min(1).max(100).superRefine((files, ctx) => { const paths = new Set<string>(); files.forEach((file, index) => { if (paths.has(file.path)) ctx.addIssue({ code: "custom", path: [index, "path"], message: "Duplicate file path" }); paths.add(file.path); }); });
 const projectInput = z.object({ name: z.string().min(1).max(160), description: z.string().max(10_000).optional(), files: projectFileListInput, activePath: z.string().min(1) });
+const workspacePathInput = z.string().min(1).max(240).transform(value => normalizeWorkspacePath(value));
+const workspaceFileInput = z.object({ path: workspacePathInput, content: z.string().max(100_000), language: z.string().min(1).max(32).default("text"), isActive: z.boolean().optional().default(false) });
 const toProjectFiles = (files: z.infer<typeof projectFileListInput>): ProjectFileInput[] => files.map(file => ({ path: file.path, content: file.content, language: file.language ?? "text" }));
 
 async function requireDb() {
@@ -71,6 +73,21 @@ export const appRouter = router({
   project: router({
     list: protectedProcedure.query(({ ctx }) => listOwnedProjects(ctx.user.id)),
     get: protectedProcedure.input(z.object({ projectId: z.number().int().positive() })).query(({ ctx, input }) => getOwnedProjectBundle(ctx.user.id, input.projectId)),
+    workspace: protectedProcedure.input(z.object({ projectId: z.number().int().positive() })).query(({ ctx, input }) => getProjectWorkspace(ctx.user.id, input.projectId)),
+    listDirectory: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), path: workspacePathInput.optional() })).query(async ({ ctx, input }) => {
+      const workspace = await getProjectWorkspace(ctx.user.id, input.projectId);
+      if (!workspace) return undefined;
+      const classification = classifyWorkspaceChildren(input.path ?? "", workspace.directories.map(directory => directory.path), workspace.files.map(file => file.path));
+      return { path: input.path ?? "", directories: classification.directories.map(path => workspace.directories.find(directory => directory.path === path)).filter(Boolean), files: classification.files.map(path => workspace.files.find(file => file.path === path)).filter(Boolean) };
+    }),
+    createFile: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), file: workspaceFileInput })).mutation(({ ctx, input }) => createProjectFile(ctx.user.id, input.projectId, input.file)),
+    createFolder: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), path: workspacePathInput })).mutation(({ ctx, input }) => createProjectDirectory(ctx.user.id, input.projectId, input.path)),
+    renameFolder: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), path: workspacePathInput, nextPath: workspacePathInput })).mutation(({ ctx, input }) => renameProjectDirectory(ctx.user.id, input.projectId, input.path, input.nextPath)),
+    readFile: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), path: workspacePathInput })).query(({ ctx, input }) => readProjectFile(ctx.user.id, input.projectId, input.path)),
+    writeFile: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), path: workspacePathInput, content: z.string().max(100_000), expectedRevision: z.number().int().positive() })).mutation(({ ctx, input }) => writeProjectFile(ctx.user.id, input.projectId, input.path, input.content, input.expectedRevision)),
+    renameFile: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), path: workspacePathInput, nextPath: workspacePathInput })).mutation(({ ctx, input }) => renameProjectFile(ctx.user.id, input.projectId, input.path, input.nextPath)),
+    deleteFile: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), path: workspacePathInput })).mutation(({ ctx, input }) => deleteProjectFile(ctx.user.id, input.projectId, input.path)),
+    deleteFolder: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), path: workspacePathInput })).mutation(({ ctx, input }) => deleteProjectDirectory(ctx.user.id, input.projectId, input.path)),
     create: protectedProcedure.input(projectInput).mutation(({ ctx, input }) => createProject(ctx.user.id, input.name, input.description, toProjectFiles(input.files), input.activePath)),
     save: protectedProcedure.input(z.object({ projectId: z.number().int().positive() }).merge(projectInput)).mutation(({ ctx, input }) => saveProject(ctx.user.id, input.projectId, input.name, input.description, toProjectFiles(input.files), input.activePath)),
     rename: protectedProcedure.input(z.object({ projectId: z.number().int().positive(), name: z.string().min(1).max(160) })).mutation(({ ctx, input }) => renameProject(ctx.user.id, input.projectId, input.name)),

@@ -1,11 +1,35 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, requireDatabase } from "./db";
-import { executionRuns, projectFiles, projectRecovery, projectVersions, projects, securityHistory, terminalSessions, validationHistory } from "../drizzle/schema";
+import { executionRuns, projectDirectories, projectFiles, projectRecovery, projectVersions, projects, securityHistory, terminalSessions, validationHistory } from "../drizzle/schema";
 
 export type ProjectFileInput = { path: string; content: string; language: string; isActive?: boolean };
 export type ProjectSnapshot = { projectName: string; files: ProjectFileInput[]; activePath: string };
 export type RecoveryRecord = { userId: number; projectId: number; snapshot: ProjectSnapshot; reason: "browser-crash" | "session-recovery" | "autosave"; createdAt: number };
 export type VersionLine = { type: "ADDED" | "REMOVED" | "UNCHANGED"; line: number; text: string };
+export type WorkspaceChildClassification = { directories: string[]; files: string[] };
+type ProjectDatabase = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+
+export function normalizeWorkspacePath(path: string): string {
+  if (typeof path !== "string" || path.length === 0 || path.length > 240 || path.startsWith("/") || path.includes("\\") || path.includes("\0") || !/^[A-Za-z0-9._/-]+$/.test(path)) throw new Error("Unsafe workspace path");
+  const segments = path.split("/").filter(segment => segment !== ".");
+  if (segments.length === 0 || segments.some(segment => segment.length === 0 || segment === "..")) throw new Error("Unsafe workspace path");
+  return segments.join("/");
+}
+
+function childPath(parent: string, child: string): string | null {
+  const normalizedChild = normalizeWorkspacePath(child);
+  const prefix = parent ? `${parent}/` : "";
+  if (!normalizedChild.startsWith(prefix)) return null;
+  const remainder = normalizedChild.slice(prefix.length);
+  return remainder && !remainder.includes("/") ? normalizedChild : null;
+}
+
+export function classifyWorkspaceChildren(currentPath: string, directories: string[], files: string[]): WorkspaceChildClassification {
+  const normalizedParent = currentPath ? normalizeWorkspacePath(currentPath) : "";
+  const directDirectories = directories.map(path => normalizeWorkspacePath(path)).map(path => childPath(normalizedParent, path)).filter((path): path is string => path !== null);
+  const directFiles = files.map(path => normalizeWorkspacePath(path)).map(path => childPath(normalizedParent, path)).filter((path): path is string => path !== null);
+  return { directories: Array.from(new Set(directDirectories)).sort((left, right) => left.localeCompare(right)), files: Array.from(new Set(directFiles)).sort((left, right) => left.localeCompare(right)) };
+}
 
 export function createRecoveryRecord(userId: number, projectId: number, snapshot: ProjectSnapshot, reason: RecoveryRecord["reason"]): RecoveryRecord {
   if (!Number.isInteger(userId) || userId <= 0 || !Number.isInteger(projectId) || projectId <= 0) throw new Error("Invalid recovery owner");
@@ -199,4 +223,132 @@ export async function searchOwnedProjects(userId: number, query: string) {
     for (const file of bundle.files) file.content.split(/\r?\n/).forEach((text, index) => { if (text.toLocaleLowerCase().includes(needle) || file.path.toLocaleLowerCase().includes(needle)) results.push({ projectId: project.id, projectName: project.name, path: file.path, line: index + 1, text }); });
   }
   return results;
+}
+
+async function ensureProjectDirectoryAncestors(db: ProjectDatabase, projectId: number, path: string): Promise<void> {
+  const segments = path.split("/");
+  for (let index = 1; index <= segments.length; index += 1) {
+    const directoryPath = segments.slice(0, index).join("/");
+    const existing = await db.select({ id: projectDirectories.id }).from(projectDirectories).where(and(eq(projectDirectories.projectId, projectId), eq(projectDirectories.path, directoryPath))).limit(1);
+    if (!existing[0]) await db.insert(projectDirectories).values({ projectId, path: directoryPath });
+  }
+}
+
+export async function getProjectWorkspace(userId: number, projectId: number) {
+  const db = await getDb();
+  const project = await getOwnedProject(userId, projectId);
+  if (!db || !project) return undefined;
+  const [directories, files] = await Promise.all([
+    db.select().from(projectDirectories).where(eq(projectDirectories.projectId, projectId)).orderBy(projectDirectories.path),
+    db.select().from(projectFiles).where(eq(projectFiles.projectId, projectId)).orderBy(projectFiles.path),
+  ]);
+  return { project, directories, files };
+}
+
+export async function createProjectDirectory(userId: number, projectId: number, path: string) {
+  const db = await requireDatabase(await getDb());
+  if (!await getOwnedProject(userId, projectId)) return undefined;
+  const normalizedPath = normalizeWorkspacePath(path);
+  await ensureProjectDirectoryAncestors(db, projectId, normalizedPath);
+  return getProjectWorkspace(userId, projectId);
+}
+
+export async function createProjectFile(userId: number, projectId: number, file: ProjectFileInput) {
+  const db = await requireDatabase(await getDb());
+  if (!await getOwnedProject(userId, projectId)) return undefined;
+  const path = normalizeWorkspacePath(file.path);
+  const existing = await db.select({ id: projectFiles.id }).from(projectFiles).where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, path))).limit(1);
+  if (existing[0]) throw new Error("File already exists");
+  const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  if (parent) await ensureProjectDirectoryAncestors(db, projectId, parent);
+  await db.insert(projectFiles).values({ projectId, path, content: file.content, language: file.language, isActive: file.isActive ? 1 : 0, revision: 1 });
+  return getProjectWorkspace(userId, projectId);
+}
+
+export async function readProjectFile(userId: number, projectId: number, path: string) {
+  const db = await getDb();
+  if (!db || !await getOwnedProject(userId, projectId)) return undefined;
+  const normalizedPath = normalizeWorkspacePath(path);
+  const rows = await db.select().from(projectFiles).where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, normalizedPath))).limit(1);
+  return rows[0];
+}
+
+export async function writeProjectFile(userId: number, projectId: number, path: string, content: string, expectedRevision: number) {
+  const db = await requireDatabase(await getDb());
+  if (!await getOwnedProject(userId, projectId)) return undefined;
+  const normalizedPath = normalizeWorkspacePath(path);
+  const existing = await readProjectFile(userId, projectId, normalizedPath);
+  if (!existing) throw new Error("File not found");
+  if (existing.revision !== expectedRevision) throw new Error("File revision conflict");
+  await db.update(projectFiles).set({ content, revision: expectedRevision + 1 }).where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, normalizedPath), eq(projectFiles.revision, expectedRevision)));
+  const updated = await readProjectFile(userId, projectId, normalizedPath);
+  if (!updated || updated.revision !== expectedRevision + 1) throw new Error("File revision conflict");
+  return updated;
+}
+
+export async function renameProjectFile(userId: number, projectId: number, path: string, nextPath: string) {
+  const db = await requireDatabase(await getDb());
+  if (!await getOwnedProject(userId, projectId)) return undefined;
+  const normalizedPath = normalizeWorkspacePath(path);
+  const normalizedNextPath = normalizeWorkspacePath(nextPath);
+  if (normalizedPath === normalizedNextPath) return readProjectFile(userId, projectId, normalizedPath);
+  const existing = await readProjectFile(userId, projectId, normalizedPath);
+  if (!existing) throw new Error("File not found");
+  const destination = await readProjectFile(userId, projectId, normalizedNextPath);
+  if (destination) throw new Error("File already exists");
+  const parent = normalizedNextPath.includes("/") ? normalizedNextPath.slice(0, normalizedNextPath.lastIndexOf("/")) : "";
+  if (parent) await ensureProjectDirectoryAncestors(db, projectId, parent);
+  await db.update(projectFiles).set({ path: normalizedNextPath, revision: existing.revision + 1 }).where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, normalizedPath), eq(projectFiles.revision, existing.revision)));
+  return readProjectFile(userId, projectId, normalizedNextPath);
+}
+
+export async function deleteProjectFile(userId: number, projectId: number, path: string) {
+  const db = await requireDatabase(await getDb());
+  if (!await getOwnedProject(userId, projectId)) return undefined;
+  const normalizedPath = normalizeWorkspacePath(path);
+  const files = await db.select({ id: projectFiles.id }).from(projectFiles).where(eq(projectFiles.projectId, projectId));
+  if (files.length <= 1) throw new Error("The project must contain at least one file");
+  const result = await db.delete(projectFiles).where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, normalizedPath)));
+  if (Number(result[0].affectedRows ?? 0) === 0) throw new Error("File not found");
+  return getProjectWorkspace(userId, projectId);
+}
+
+export async function deleteProjectDirectory(userId: number, projectId: number, path: string) {
+  const db = await requireDatabase(await getDb());
+  if (!await getOwnedProject(userId, projectId)) return undefined;
+  const normalizedPath = normalizeWorkspacePath(path);
+  const prefix = `${normalizedPath}/`;
+  const directories = await db.select().from(projectDirectories).where(eq(projectDirectories.projectId, projectId));
+  const files = await db.select({ path: projectFiles.path }).from(projectFiles).where(eq(projectFiles.projectId, projectId));
+  const target = directories.find(directory => directory.path === normalizedPath);
+  if (!target) throw new Error("Directory not found");
+  if (directories.some(directory => directory.path.startsWith(prefix)) || files.some(file => file.path.startsWith(prefix))) throw new Error("Directory not empty");
+  await db.delete(projectDirectories).where(and(eq(projectDirectories.projectId, projectId), eq(projectDirectories.path, normalizedPath)));
+  return getProjectWorkspace(userId, projectId);
+}
+
+export async function renameProjectDirectory(userId: number, projectId: number, path: string, nextPath: string) {
+  const db = await requireDatabase(await getDb());
+  if (!await getOwnedProject(userId, projectId)) return undefined;
+  const normalizedPath = normalizeWorkspacePath(path);
+  const normalizedNextPath = normalizeWorkspacePath(nextPath);
+  if (normalizedPath === normalizedNextPath) return getProjectWorkspace(userId, projectId);
+  const prefix = `${normalizedPath}/`;
+  const nextPrefix = `${normalizedNextPath}/`;
+  if (normalizedNextPath.startsWith(prefix)) throw new Error("Cannot move a directory inside itself");
+  return db.transaction(async tx => {
+    const [directories, files] = await Promise.all([
+      tx.select().from(projectDirectories).where(eq(projectDirectories.projectId, projectId)),
+      tx.select().from(projectFiles).where(eq(projectFiles.projectId, projectId)),
+    ]);
+    const source = directories.find(directory => directory.path === normalizedPath);
+    if (!source) throw new Error("Directory not found");
+    if (directories.some(directory => (directory.path === normalizedNextPath || directory.path.startsWith(nextPrefix)) && !directory.path.startsWith(prefix)) || files.some(file => file.path === normalizedNextPath || file.path.startsWith(nextPrefix))) throw new Error("Destination already exists");
+    const relative = (candidate: string) => candidate === normalizedPath ? normalizedNextPath : `${normalizedNextPath}/${candidate.slice(prefix.length)}`;
+    const affectedDirectories = directories.filter(directory => directory.path === normalizedPath || directory.path.startsWith(prefix)).sort((left, right) => right.path.length - left.path.length);
+    const affectedFiles = files.filter(file => file.path.startsWith(prefix));
+    for (const directory of affectedDirectories) await tx.update(projectDirectories).set({ path: relative(directory.path) }).where(and(eq(projectDirectories.id, directory.id), eq(projectDirectories.projectId, projectId)));
+    for (const file of affectedFiles) await tx.update(projectFiles).set({ path: relative(file.path), revision: file.revision + 1 }).where(and(eq(projectFiles.id, file.id), eq(projectFiles.projectId, projectId)));
+    return getProjectWorkspace(userId, projectId);
+  });
 }

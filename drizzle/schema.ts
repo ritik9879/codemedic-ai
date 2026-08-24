@@ -3,6 +3,7 @@ import {
   json,
   mysqlEnum,
   mysqlTable,
+  uniqueIndex,
   text,
   timestamp,
   varchar,
@@ -156,8 +157,21 @@ export const projectFiles = mysqlTable("project_files", {
   language: varchar("language", { length: 32 }).notNull(),
   content: text("content").notNull(),
   isActive: int("isActive").default(0).notNull(),
+  revision: int("revision").default(1).notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => ({
+  projectPathUnique: uniqueIndex("project_files_project_path_unique").on(table.projectId, table.path),
+}));
+
+export const projectDirectories = mysqlTable("project_directories", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  path: varchar("path", { length: 240 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  projectPathUnique: uniqueIndex("project_directories_project_path_unique").on(table.projectId, table.path),
+}));
 
 export const projectVersions = mysqlTable("project_versions", {
   id: int("id").autoincrement().primaryKey(),
@@ -195,6 +209,7 @@ export const terminalSessions = mysqlTable("terminal_sessions", {
 
 export type Project = typeof projects.$inferSelect;
 export type ProjectFile = typeof projectFiles.$inferSelect;
+export type ProjectDirectory = typeof projectDirectories.$inferSelect;
 export type ProjectVersion = typeof projectVersions.$inferSelect;
 export type ValidationHistory = typeof validationHistory.$inferSelect;
 export type SecurityHistory = typeof securityHistory.$inferSelect;

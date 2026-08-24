@@ -1,0 +1,14 @@
+import { Command, Search, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import type { IdeCommand } from "@/lib/ideCommands";
+
+export type CommandPaletteProps = { commands: IdeCommand[]; onClose: () => void };
+
+export function CommandPalette({ commands, onClose }: CommandPaletteProps) {
+  const [query, setQuery] = useState("");
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const filtered = useMemo(() => commands.filter(command => `${command.label} ${command.shortcut ?? ""}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())), [commands, query]);
+  useEffect(() => { setSelectedIndex(0); }, [query]);
+  useEffect(() => { const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } if (event.key === "ArrowDown") { event.preventDefault(); setSelectedIndex(index => filtered.length ? (index + 1) % filtered.length : 0); } if (event.key === "ArrowUp") { event.preventDefault(); setSelectedIndex(index => filtered.length ? (index - 1 + filtered.length) % filtered.length : 0); } if (event.key === "Enter") { event.preventDefault(); const selected = filtered[selectedIndex]; if (selected?.enabled) { void selected.run(); onClose(); } } }; window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown); }, [filtered, onClose, selectedIndex]);
+  return <div className="command-palette-backdrop" role="presentation" onMouseDown={event => { if (event.currentTarget === event.target) onClose(); }}><section className="command-palette" role="dialog" aria-modal="true" aria-label="Command palette"><div className="command-palette-header"><Command size={16} aria-hidden="true" /><strong>Command palette</strong><button type="button" className="explorer-icon-action" aria-label="Close command palette" title="Close command palette" onClick={onClose}><X size={14} /></button></div><label className="command-palette-input"><Search size={14} aria-hidden="true" /><input autoFocus aria-label="Command search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Type a command" /></label><div className="command-palette-list" role="listbox" aria-label="Commands">{filtered.length === 0 ? <p className="explorer-empty">No matching commands.</p> : filtered.map((command, index) => <button type="button" aria-label={command.label} aria-selected={index === selectedIndex} aria-disabled={!command.enabled} disabled={!command.enabled} className={`command-row ${index === selectedIndex ? "selected" : ""}`} key={command.id} onMouseEnter={() => setSelectedIndex(index)} onClick={() => { void command.run(); onClose(); }}><span><strong>{command.label}</strong><small>{command.enabled ? command.shortcut ?? "" : command.disabledReason}</small></span>{command.shortcut && command.enabled && <kbd>{command.shortcut}</kbd>}</button>)}</div></section></div>;
+}

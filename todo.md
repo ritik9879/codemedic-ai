@@ -1020,3 +1020,21 @@
 - [x] Re-run focused cleanup, resize, performance, TypeScript, and production build after the lifecycle fix; focused functional 21/21, isolated performance 2/2, TypeScript 0 errors, build PASS; broader suite remains NOT_VERIFIED under sandbox process-capacity contention
 
 よろしく
+
+## IDE Phase 2 Professional Workspace and Editor
+
+- [x] Preserve Phase 1 execution-kernel files and contracts as a frozen boundary; no Phase 1 engine changes are planned
+- [x] Audit existing Home, workspace APIs, schema, editor, terminal, and panel components
+- [x] Document the Phase 2 architecture, folder structure, typed data contracts, and failure modes in docs/IDE-PHASE2-ARCHITECTURE.md
+- [x] Write Phase 2 contract tests before implementing workspace explorer, file operations, tabs, autosave, search, commands, and panel integration; authored five suites and confirmed pre-implementation missing-module failures
+- [x] Implement typed workspace explorer with folders, files, expand/collapse, context actions, and safe backend operations; ProjectExplorer and workspace API contracts pass
+- [x] Implement editor tabs, dirty state, unsaved-change confirmation, autosave status, and revision conflict handling; tab strip and Home integration compile and Phase 2 contracts pass
+- [x] Implement workspace search, replace, replace-all, result navigation, and safe regex handling; focused UI and pure contracts pass
+- [x] Implement typed command palette commands that call existing APIs; command registry and overlay contracts pass
+- [x] Integrate Run, Stop, Restart, frozen-kernel execution state, terminal sessions, output, problems, tests, and debug-console foundations; existing terminal protocol remains the only execution path
+- [x] Implement compiler/runtime problem parsing and editor location navigation without invented locations; unknown locations remain explicitly unavailable
+- [x] Persist safe UI state for tabs, active file, expanded folders, selected file, and panel visibility; legacy snapshots remain loadable
+- [x] Refine accessibility, keyboard navigation, focus management, responsive resizing, and mobile-safe layout; desktop and 390px screenshots verified
+- [x] Run Phase 2 focused tests, frozen-kernel regression, strict TypeScript, production build, and browser verification; focused 35/35, TypeScript 0 errors, build PASS, desktop/mobile screenshots PASS; broader frozen regression 314/316 with 2 known Phase 1 process-capacity failures
+- [x] Document Phase 2 evidence, limitations, and checkpoint results in docs/IDE-PHASE2-FINAL-REPORT.md
+- [x] Fix Phase 2 regression failures without weakening new behavior: active tab button semantics, backward-compatible workspace storage shape, and project-router contract expectation; resolved and verified in 35/35 focused tests
