@@ -1291,3 +1291,5 @@
 - [ ] Validate workflow syntax and trigger the workflow through GitHub CLI
 - [ ] Capture the actual GitHub Actions run result and artifact names
 - [x] Update the evidence report and stop after CI setup/verification
+
+- [x] Fix CI bootstrap by removing premature actions/setup-node pnpm cache resolution; local workflow validation passes
