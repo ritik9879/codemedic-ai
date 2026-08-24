@@ -9,6 +9,9 @@ import { compareOwnedWorkflowRuns, deleteOwnedLlmRepairHistory, exportOwnedWorkf
 import { securityHistory, validationHistory } from "../drizzle/schema";
 import { repairCodeWithFallback, SUPPORTED_REPAIR_MODELS, type RepairModel } from "./repair/orchestrator";
 import { runProgram, type RuntimeLanguage } from "./execution/runner";
+import { compileProject } from "./execution/compiler";
+import { parseCompilerDiagnostics } from "./diagnostics";
+import { cancelTestRun, clearTestCancellation, discoverTests, mapSuiteToPhase3 } from "./testRunner";
 import { buildValidationEvidence } from "./validation/evidence";
 import { runValidationEngine } from "./validation/engine";
 import { validateBasic } from "./validation/basic";
@@ -172,6 +175,29 @@ export const appRouter = router({
       console.log(JSON.stringify(createStructuredLog("INFO", "validation.basic.completed", { language: input.language, syntax: result.syntax.status, execution: result.execution.status, returnCode: result.execution.returnCode })));
       return result;
     }),
+    diagnostics: protectedProcedure.input(z.object({ sessionId: z.number().int().positive(), workspaceId: z.string().min(1).max(120), filePath: z.string().min(1).max(240), revision: z.number().int().nonnegative(), files: fileListInput })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
+      const session = await getOwnedSession(ctx.user.id, input.sessionId);
+      if (!session) throw new Error("Session not found");
+      const compilerResult = await compileProject(session.language as LanguageId, input.files.map(file => ({ path: file.path, content: file.content })));
+      if (!compilerResult.ok) return parseCompilerDiagnostics(session.language as LanguageId, compilerResult.failure.stderr || compilerResult.failure.message, input.filePath, input.revision, String(input.sessionId));
+      await compilerResult.plan.cleanup();
+      if (session.language === "python") {
+        const runtime = await runProgram("python", input.files.map(file => ({ path: file.path, content: file.content, language: file.language })), "", 3000);
+        return parseCompilerDiagnostics("python", runtime.stderr, input.filePath, input.revision, String(input.sessionId));
+      }
+      return [];
+    }),
+    discoverTests: protectedProcedure.input(z.object({ language, files: fileListInput })).query(({ input }) => discoverTests(input.language, input.files)),
+    runPhase3Tests: protectedProcedure.input(z.object({ runId: z.string().min(1).max(120), language, files: fileListInput, testCases: z.array(testCaseInput).min(1).max(100) })).mutation(async ({ ctx, input }) => {
+      admitUserRequest(ctx.user.id);
+      clearTestCancellation(input.runId);
+      const sourceContext = input.files.map(file => ({ path: file.path, content: file.content, language: file.language }));
+      const tests = input.testCases.map(test => buildTestCase({ ...test, language: input.language, sourceContext, assertions: test.assertions as Assertion[], testType: test.testType as TestType, priority: test.priority as TestPriority, trustLevel: test.trustLevel as TestTrustLevel }));
+      const suite = await runTestSuiteWithRuntime(tests);
+      return mapSuiteToPhase3(suite);
+    }),
+    stopPhase3Tests: protectedProcedure.input(z.object({ runId: z.string().min(1).max(120) })).mutation(({ ctx, input }) => { admitUserRequest(ctx.user.id); return cancelTestRun(input.runId); }),
     runTestSuite: protectedProcedure.input(z.object({ language, files: fileListInput, testCases: z.array(testCaseInput).min(1).max(100) })).mutation(async ({ ctx, input }) => {
       admitUserRequest(ctx.user.id);
       const sourceContext = input.files.map(file => ({ path: file.path, content: file.content, language: file.language }));

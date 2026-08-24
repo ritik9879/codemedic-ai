@@ -1,6 +1,6 @@
 import type { IdeLanguage } from "./ideModel";
 
-export type ProblemSeverity = "error" | "warning" | "info";
+export type ProblemSeverity = "error" | "warning" | "info" | "hint";
 export type ProblemSource = "compiler" | "runtime";
 export type Problem = {
   severity: ProblemSeverity;
@@ -15,6 +15,7 @@ export type Problem = {
 function severityFrom(value: string | undefined): ProblemSeverity {
   if (value === "warning") return "warning";
   if (value === "info") return "info";
+  if (value === "hint") return "hint";
   return "error";
 }
 

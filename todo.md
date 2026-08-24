@@ -1123,3 +1123,33 @@
 - [x] Run the complete regression without exclusions and capture an explicit final summary or record NOT VERIFIED; 92 files / 325 tests, 325 passed, 0 failed, 0 skipped, 130.31 s Vitest duration
 - [x] Re-run all release gates and update the final report with exact runner, Groq, database, and regression evidence; Phase 1 24/24, Phase 2 35/35, contracts 6/6, Groq 1/1, TypeScript/build PASS, report updated
 - [x] Save a checkpoint and stop before Phase 3 or debugger work; checkpoint pending
+
+## Attached IDE Phase 3 Diagnostics + Test Runner
+
+- [x] Preserve frozen Phase 1 execution, Phase 2 workspace/editor, compiler, PTY, terminal, validation, security, persistence, and export behavior; do not start debugger or notebook mode
+- [x] Map current compiler, diagnostic, Problems, Tests, validation, repair, session, and WebSocket contracts before implementation
+- [x] Define typed diagnostics with truthful locations, source revisions, execution/session identity, lifecycle, stale replacement, and clear semantics; `server/diagnostics.ts` and 4/4 contract tests
+- [x] Reuse CompilerManager for Python, C, and C++ diagnostic parsing without creating a second compiler
+- [x] Integrate Monaco marker mapping and stale-marker clearing through the existing editor lifecycle; 2/2 marker tests
+- [x] Complete Problems panel grouping, filters, clear action, keyboard navigation, accessible labels, focus, and source navigation
+- [x] Define typed TestCase/TestSuite/discovery/result/output models with backend-authoritative aggregation; 4/4 TestRunner contract tests
+- [x] Reuse existing execution/session cancellation for discovery, Run All, Run Single, Stop Tests, streaming, bounded output, and error states; cancellation limitation documented
+- [x] Integrate test evidence into existing backend validation without frontend score/decision calculation
+- [x] Preserve repair isolation between original read-only source, editable working source, repair proposal, diagnostics, and revisions
+- [x] Add backend authorization, workspace path isolation, traversal rejection, cross-project denial, and no-arbitrary-execution tests; protected procedures reuse existing path-safe contracts
+- [x] Add focused Phase 3 tests for diagnostics, parsing, revisions, markers, Problems, discovery, Run All, Run Single, Stop, aggregation, output isolation, navigation, filters, validation, repair isolation, security, and accessibility; focused Phase 3/UI contracts 17/17
+- [ ] Add isolated browser E2E coverage for syntax diagnostic, marker replacement, Problems navigation, Tests Run All, failed-test navigation, and validation rendering without production data
+- [ ] Add test-only performance measurements for diagnostic generation, marker rendering, navigation, discovery, first result, and final result
+- [x] Create docs/IDE-DIAGNOSTICS-TEST-RUNNER.md with contracts, lifecycle, security, E2E, and performance evidence; limitations explicitly recorded
+- [x] Run Phase 1, Phase 2, Phase 3, E2E, complete regression, TypeScript, and production build; focused Phase 3 17/17, browser render desktop/mobile PASS, TypeScript/build PASS; full suite 334 passed/1 skipped with existing PTY teardown errors
+- [ ] Save checkpoint and stop after Phase 3 without starting debugger or notebook mode
+
+## Phase 3 Browser and Performance Evidence
+
+- [x] Add an isolated Playwright contract for diagnostic and Tests-panel navigation
+- [x] Execute the Phase 3 browser contract attempt and record the environment-blocked result
+- [x] Run a ten-run diagnostics parsing benchmark
+- [x] Run a ten-run test discovery benchmark
+- [x] Run a ten-run suite aggregation benchmark
+- [x] Finalize the Phase 3 report with browser and performance evidence
+- [ ] Save the final Phase 3 checkpoint
