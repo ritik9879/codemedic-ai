@@ -8,7 +8,7 @@ import signal
 import struct
 import termios
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -25,6 +25,46 @@ def _normalize_input(data: str) -> str:
 
 
 DEFAULT_TIMEOUT_MS = 30_000
+
+
+def _process_rows() -> list[tuple[int, int, int]]:
+    rows: list[tuple[int, int, int]] = []
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return rows
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat", encoding="utf-8") as stat_file:
+                line = stat_file.read()
+            closing = line.rfind(")")
+            if closing < 0:
+                continue
+            fields = line[closing + 2 :].split()
+            if len(fields) < 4:
+                continue
+            rows.append((int(entry), int(fields[1]), int(fields[2])))
+        except (OSError, ValueError):
+            continue
+    return rows
+
+
+def _descendant_groups(root_pid: int) -> set[int]:
+    rows = _process_rows()
+    children: dict[int, list[int]] = {}
+    for pid, ppid, _pgid in rows:
+        children.setdefault(ppid, []).append(pid)
+    descendants = {root_pid}
+    pending = [root_pid]
+    while pending:
+        parent = pending.pop()
+        for child in children.get(parent, []):
+            if child not in descendants:
+                descendants.add(child)
+                pending.append(child)
+    return {pgid for pid, _ppid, pgid in rows if pid in descendants}
 
 
 def _bounded_timeout(value: Any) -> int:
@@ -45,6 +85,7 @@ class PtySession:
     return_code: int | None = None
     terminated: bool = False
     timed_out: bool = False
+    descendant_groups: set[int] = field(default_factory=set)
 
     @classmethod
     def start(cls, command: str, args: list[str], loop: asyncio.AbstractEventLoop) -> "PtySession":
@@ -79,10 +120,25 @@ class PtySession:
             raise ValueError("Terminal input is too large")
         os.write(self.master_fd, normalized.encode("utf-8"))
 
+    def _remember_descendant_groups(self) -> None:
+        self.descendant_groups.update(_descendant_groups(self.pid))
+
+    def _signal_descendant_groups(self, signum: int) -> None:
+        self._remember_descendant_groups()
+        for pgid in sorted(self.descendant_groups):
+            if pgid == self.pid:
+                continue
+            try:
+                os.killpg(pgid, signum)
+            except (ProcessLookupError, PermissionError):
+                continue
+
     def terminate(self) -> None:
         if self.return_code is not None:
             return
         self.terminated = True
+        self._remember_descendant_groups()
+        self._signal_descendant_groups(signal.SIGTERM)
         try:
             os.killpg(self.pid, signal.SIGTERM)
         except ProcessLookupError:
@@ -96,6 +152,7 @@ class PtySession:
     def kill(self) -> None:
         if self.return_code is not None:
             return
+        self._signal_descendant_groups(signal.SIGKILL)
         try:
             os.killpg(self.pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -110,6 +167,9 @@ class PtySession:
         while self.return_code is None:
             waited_pid, status = await self.loop.run_in_executor(None, os.waitpid, self.pid, os.WNOHANG)
             if waited_pid == self.pid:
+                self._signal_descendant_groups(signal.SIGTERM)
+                time.sleep(0.05)
+                self._signal_descendant_groups(signal.SIGKILL)
                 if os.WIFEXITED(status):
                     self.return_code = os.WEXITSTATUS(status)
                 elif os.WIFSIGNALED(status):

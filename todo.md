@@ -1051,3 +1051,16 @@
 - [x] Run strict TypeScript and production build; TypeScript 0 errors and production build PASS
 - [x] Write the restoration report with PASS/FAIL/NOT_VERIFIED evidence and no fabricated claims in docs/IDE-PHASE2-PTY-REGRESSION-RESTORATION.md
 - [x] Save and publish the restoration checkpoint without starting Phase 3 or adding debugger features; published version 4fe1c4ce
+
+## PTY Descendant Reaping and Regression Closure
+
+- [x] Reproduce manual-stop parent/descendant cleanup in a disposable isolated PTY environment with exact PID and process-state evidence
+- [x] Trace process-group, signal escalation, waitpid, PTY-worker lifecycle, cleanup ordering, and race behavior
+- [x] Write focused regression tests for descendant cleanup and stream-aware sequential lifecycle before implementation changes
+- [x] Implement the smallest safe descendant-reaping fix without changing resource limits or killing unrelated processes
+- [x] Correct the sequential exact test to accumulate stream output and synchronize on lifecycle events without changing expected output
+- [x] Verify manual stop, timeout, WebSocket disconnect, Ctrl+C, and normal exit at the OS process-table level; dedicated suite 5/5 with ABSENT=true for all captured PID trees
+- [x] Run Phase 1 protection tests, Phase 2 focused tests, desktop/mobile browser checks, and the temporary benchmark; PTY focused 19/19, OS cleanup 5/5, Phase 2 35/35, browser PASS, benchmark measured real values
+- [x] Run the complete regression, strict TypeScript, and production build; TypeScript PASS and build PASS, complete regression NOT VERIFIED because broad runs did not reach a summary
+- [x] Write the final defect-fix report with exact PID evidence and PASS/FAIL/NOT_VERIFIED classifications in docs/IDE-PHASE2-PTY-REGRESSION-FIX-REPORT.md
+- [ ] Save the fix checkpoint and stop before Phase 3 or debugger work

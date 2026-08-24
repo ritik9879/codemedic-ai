@@ -178,14 +178,34 @@ export function registerCompilerTerminal(server: Server, authenticate: (request:
     let pendingInput: string[] = [];
     let pendingTerminate = false;
     let chain = Promise.resolve();
+    let cleanupPromise: Promise<void> | null = null;
 
-    const cleanup = async () => {
-      if (backend && backend.readyState === WebSocket.OPEN) backend.close();
-      backend = null;
-      if (plan) await plan.cleanup();
-      plan = null;
-      pendingInput = [];
-      pendingTerminate = false;
+    const cleanup = () => {
+      if (cleanupPromise) return cleanupPromise;
+      cleanupPromise = (async () => {
+        const activeBackend = backend;
+        if (activeBackend && activeBackend.readyState === WebSocket.OPEN) {
+          try { activeBackend.send(JSON.stringify({ type: "terminate" })); } catch { /* backend is closing */ }
+          await new Promise<void>(resolve => {
+            let settled = false;
+            const settle = () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve();
+            };
+            const timer = setTimeout(settle, 750);
+            activeBackend.once("close", settle);
+            try { activeBackend.close(); } catch { settle(); }
+          });
+        }
+        backend = null;
+        if (plan) await plan.cleanup();
+        plan = null;
+        pendingInput = [];
+        pendingTerminate = false;
+      })();
+      return cleanupPromise;
     };
 
     const sendBackend = (payload: unknown) => {
