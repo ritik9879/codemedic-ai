@@ -67,6 +67,8 @@ test.describe("Phase 3 real browser diagnostics", () => {
     await page.keyboard.type("def broken(:\n    pass\n");
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.getByRole("button", { name: /Problems/i })).toContainText("1", { timeout: 15000 });
+    await expect(page.locator(".editor-wrap")).toHaveAttribute("data-diagnostic-count", "1");
+    await expect(page.locator(".editor-wrap")).toHaveAttribute("data-located-diagnostic-count", "0");
     await page.getByRole("button", { name: /Problems/i }).click();
 
     const problems = page.getByRole("region", { name: "Problems" });
@@ -105,6 +107,7 @@ test.describe("Phase 3 marker replacement", () => {
     await page.keyboard.type("return 1\n");
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(problemsTab).toContainText("1", { timeout: 15000 });
+    await expect(page.locator(".editor-wrap")).toHaveAttribute("data-diagnostic-count", "1");
     await problemsTab.click();
     await expect(problems).not.toContainText("SyntaxError: invalid syntax");
     await expect(problems).toContainText("'return' outside function");

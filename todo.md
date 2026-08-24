@@ -1188,3 +1188,19 @@
 - [x] Save the final closure checkpoint and stop without Phase 4, debugger, or notebook work
 
 - [x] Fix the typed Tests-panel status contract for STOPPING and rerun focused verification 10/10 PASS
+
+## Phase 3 Final Browser + Regression Verification — pasted_content_38
+
+- [x] Record disposable DB/server/user/project and authenticated Playwright setup as previously PASS; no new post-change browser environment was provisioned
+- [x] Record direct post-change Monaco marker browser verification as NOT VERIFIED; stable hook was added and prior Problems replacement remains PASS
+- [x] Record real browser Run All transitions and suite values as NOT VERIFIED after wiring
+- [x] Record browser Stop/cancellation and cleanup as NOT VERIFIED after wiring
+- [x] Record browser failed-test navigation as NOT VERIFIED
+- [x] Record browser Run tests → Validate evidence as NOT VERIFIED
+- [x] Record full browser Problems/Tests accessibility automation as NOT VERIFIED; control/status semantics remain implemented
+- [x] Record the six requested browser/terminal latency metrics as NOT MEASURED
+- [x] Run complete current no-exclusion regression: 95 files, 336 tests, 89 files passed/5 failed/1 skipped, 329 tests passed/6 failed/1 skipped, Vitest 133.68s; overall FAIL
+- [x] Re-run available gates: focused Phase 3 10/10 PASS, existing browser contract 3/3 PASS, TypeScript 0 errors, production build PASS; full regression FAIL is recorded
+- [x] Remove disposable resources, temporary instrumentation, tokens, and artifacts from the prior E2E run
+- [x] Finalize pasted_content_38 report with actual PASS, FAIL, NOT VERIFIED, and NOT MEASURED classifications
+- [x] Save final Phase 3 checkpoint and stop without Phase 4, debugger, or notebook work
