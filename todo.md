@@ -1252,3 +1252,15 @@
 - [x] Do not measure browser latency because browser E2E is blocked
 - [x] Finalize evidence-based blocked-status report and checkpoint
 - [x] Stop with HIGH-CAPACITY RUNNER: NOT AVAILABLE; no production/PTY/Phase 1/2 changes and no Phase 4/debugger/notebook work
+
+## Newly Available High-Capacity Runner Verification
+
+- [x] Document actual runner evidence: Linux 6.1.102 x86_64, 6 CPUs, ~3.9 GiB RAM, 2 GiB swap, process limit 15,740, cgroup PID limits unavailable, namespace probe 0, 141 total/40 user processes
+- [x] Do not run concurrent PTY: claimed isolated runner is not present in this session; HIGH-CAPACITY RUNNER: NOT AVAILABLE
+- [x] Do not run PTY OS cleanup because the required isolated runner is unavailable
+- [x] Do not run full regression because the required isolated runner is unavailable
+- [x] Preserve prior real summary: 95 files/336 tests, 334 passed, 1 failed, 1 skipped; zero failures not achieved
+- [x] Do not run later gates because the required runner and green regression are unavailable
+- [x] Keep browser E2E blocked because the required runner and green regression are unavailable
+- [x] Do not measure browser latency because browser E2E is blocked
+- [x] Finalize evidence report and save blocked-status checkpoint

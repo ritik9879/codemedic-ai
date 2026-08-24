@@ -121,3 +121,12 @@ A fresh capacity check was performed before any test execution. The current sess
 Therefore the required disposable higher-capacity CI runner is **NOT AVAILABLE**. In accordance with the acceptance sequence, concurrent PTY 10/10 was not rerun, OS cleanup for that run was not claimed, the complete regression was not rerun, TypeScript/build were not rerun in this blocked sequence, browser E2E remained blocked, and browser latency was not measured. No production code, PTY behavior, Phase 1/2 architecture, assertions, expected results, or resource limits were changed.
 
 The prior evidence remains the authoritative record: concurrent PTY **FAIL** in the current sandbox; the last complete regression summary was **95 files / 336 tests, 334 passed, 1 failed, 1 skipped**; the later aggregate attempt exited 137 before a summary. Final status for this recheck is **HIGH-CAPACITY RUNNER: NOT AVAILABLE**, **FULL REGRESSION: NOT VERIFIED / prior FAIL**, **PHASE 3: BLOCKED**, and **BROWSER E2E: BLOCKED / NOT VERIFIED**. Phase 4, debugger, and notebook work were not started.
+
+
+## Checkpoint 601921c1 Isolated Runner Recheck — 2026-08-24
+
+The session was checked for the newly claimed disposable high-capacity runner before executing any tests. The actual runner identity remained `87cd0e940adf`, Linux x86_64 kernel `6.1.102`, with **6 logical CPUs**, approximately **3,941 MiB RAM** and **2,047 MiB swap**, shell process limit **15,740**, unavailable cgroup PID capacity files, namespace probe status **0**, and **141 total / 40 user processes**. No Docker, Podman, CI variable, or attached high-capacity runner indicator was present. The active process tree was the ordinary managed CodeMedic development server, not a separate isolated CI runner.
+
+Accordingly, the newly claimed high-capacity runner could not be verified or used in this session. Per the required stop rule, concurrent PTY 10/10, OS cleanup, the complete no-exclusion regression, TypeScript/build reruns, browser E2E, and six browser latency measurements were not executed. No production code, PTY behavior, resource limits, Phase 1/2 code, assertions, expected outputs, or later-phase work was changed.
+
+Status: **HIGH-CAPACITY RUNNER: NOT AVAILABLE**; **CONCURRENT PTY: NOT VERIFIED**; **FULL REGRESSION: NOT VERIFIED / prior FAIL**; **PHASE 3: BLOCKED**; **BROWSER E2E: BLOCKED / NOT VERIFIED**. The prior complete summary remains **95 files / 336 tests, 334 passed, 1 failed, 1 skipped**; no zero-failure result is claimed. Phase 4, debugger, and notebook work were not started.
