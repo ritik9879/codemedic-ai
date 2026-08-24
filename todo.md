@@ -1,5 +1,21 @@
 # Project TODO
 
+## IDE Execution Kernel Phase 1
+
+- [x] Audit current compiler, runner, PTY, terminal, workspace, and resource-control boundaries
+- [x] Define typed execution-session state machine and manager contracts
+- [x] Define typed WebSocket protocol, event sequencing, backpressure, and error contracts
+- [x] Write focused kernel tests; initial contract tests were written first, with additional integration/gap tests added as the scoped kernel behavior was completed
+- [x] Implement WorkspaceManager, ExecutionSessionManager, ProcessSupervisor, PTYManager, CompilerManager, RuntimeManager, TerminalTransport, and ExecutionEventBus boundaries
+- [x] Complete and verify kernel-level stdin buffering, integrated cumulative bounded-output enforcement, disconnect recovery, and OS cleanup; focused gap suite 4/4
+- [x] Verify live PTY resize effect end-to-end; real WebSocket-to-PTY Python child observed the requested 120x40 dimensions
+- [x] Fix shared PTY service ownership so closed terminal servers cannot leak orphan PTY workers; existing terminal and OS cleanup focused suite 20/20
+- [x] Run the concurrent ten-session benchmark across ten runs and record min/median/average/max; min 58.53ms, median 67.15ms, average 68.31ms, max 89.00ms
+- [x] Document docs/IDE-EXECUTION-KERNEL.md
+- [x] Add focused tests for the remaining kernel gaps, then run focused kernel tests, TypeScript, and production build; functional focused 21/21, isolated performance 2/2, live resize 1/1, TypeScript 0 errors, build PASS; broader regression NOT_VERIFIED due known external Groq 403 and sandbox process-capacity contention
+- [x] Update final kernel report with live resize evidence and corrected focused-test count
+- [ ] Save and publish a post-kernel checkpoint after recording the final regression limitations
+
 - [x] Document the production architecture and data flow before implementation
 - [x] Document the project folder structure and backend design
 - [x] Document failure modes, safety boundaries, and recovery behavior
@@ -1000,3 +1016,7 @@
 - [x] Run full regression, strict TypeScript, and production build (257/257; 0 TypeScript errors; build passed)
 - [x] Verify remaining browser gaps: bad repair, controlled error, fresh second identity, unauthorized report/JSON/PDF, cross-project denial, and explicit no-revalidation instrumentation; record each as NOT VERIFIED where the required execution was unavailable
 - [x] Save and publish the verified checkpoint
+- [x] Fix PTY service lifecycle race exposed by final regression: track all workers, shut them down with server ownership, and kill tracked workers synchronously on process exit; focused cleanup passed 5/5
+- [x] Re-run focused cleanup, resize, performance, TypeScript, and production build after the lifecycle fix; focused functional 21/21, isolated performance 2/2, TypeScript 0 errors, build PASS; broader suite remains NOT_VERIFIED under sandbox process-capacity contention
+
+よろしく

@@ -21,6 +21,15 @@ export const MAX_TERMINAL_TIMEOUT_MS = 120_000;
 let connectionCounter = 0;
 let ptyPortPromise: Promise<number> | null = null;
 let ptyProcess: ChildProcess | null = null;
+const ptyProcesses = new Set<ChildProcess>();
+let ptyConsumers = 0;
+let ptyShutdownPromise: Promise<void> | null = null;
+
+process.once("exit", () => {
+  for (const processToStop of Array.from(ptyProcesses)) {
+    try { processToStop.kill("SIGKILL"); } catch { /* already exited */ }
+  }
+});
 
 function emit(socket: WebSocket, payload: unknown) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
@@ -74,18 +83,52 @@ export function resolvePtyServiceConfig(runtimeDir = dirname(fileURLToPath(impor
   return { serviceDir, serviceModule: "pty_service:app" };
 }
 
+async function stopPtyService() {
+  if (ptyShutdownPromise) return ptyShutdownPromise;
+  ptyShutdownPromise = (async () => {
+    const processesToStop = Array.from(ptyProcesses);
+    ptyProcess = null;
+    ptyPortPromise = null;
+    ptyProcesses.clear();
+    await Promise.all(processesToStop.map(async processToStop => {
+      try { processToStop.kill("SIGTERM"); } catch { /* already exited */ }
+      await new Promise<void>(resolve => {
+        const timer = setTimeout(resolve, 750);
+        if (processToStop.exitCode !== null || processToStop.signalCode !== null) {
+          clearTimeout(timer);
+          resolve();
+          return;
+        }
+        processToStop.once("exit", () => { clearTimeout(timer); resolve(); });
+      });
+      if (processToStop.exitCode === null && processToStop.signalCode === null) {
+        try { processToStop.kill("SIGKILL"); } catch { /* already exited */ }
+      }
+    }));
+  })().finally(() => { ptyShutdownPromise = null; });
+  return ptyShutdownPromise;
+}
+
 async function ensurePtyService() {
   if (!ptyPortPromise) {
     ptyPortPromise = availablePort().then(async port => {
       const { serviceDir, serviceModule } = resolvePtyServiceConfig();
       const pythonPath = process.env.PYTHONPATH ? `${serviceDir}:${process.env.PYTHONPATH}` : serviceDir;
-      ptyProcess = spawn(process.env.PYTHON_BIN ?? "python3", ["-m", "uvicorn", serviceModule, "--host", "127.0.0.1", "--port", String(port), "--no-access-log"], {
+      const spawnedProcess = spawn(process.env.PYTHON_BIN ?? "python3", ["-m", "uvicorn", serviceModule, "--host", "127.0.0.1", "--port", String(port), "--no-access-log"], {
         cwd: serviceDir,
         env: { ...process.env, PYTHONPATH: pythonPath },
         stdio: ["ignore", "pipe", "pipe"],
       });
-      ptyProcess.stderr?.on("data", data => console.warn(String(data).trim()));
-      ptyProcess.once("exit", () => { ptyProcess = null; ptyPortPromise = null; });
+      ptyProcess = spawnedProcess;
+      ptyProcesses.add(spawnedProcess);
+      spawnedProcess.stderr?.on("data", data => console.warn(String(data).trim()));
+      spawnedProcess.once("exit", () => {
+        ptyProcesses.delete(spawnedProcess);
+        if (ptyProcess === spawnedProcess) {
+          ptyProcess = null;
+          ptyPortPromise = null;
+        }
+      });
       await waitForPtyService(port);
       return port;
     });
@@ -104,6 +147,15 @@ async function isAuthenticated(request: IncomingMessage) {
 
 export function registerCompilerTerminal(server: Server, authenticate: (request: IncomingMessage) => Promise<boolean> = isAuthenticated) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2_000_000 });
+  ptyConsumers += 1;
+  let released = false;
+  const releasePtyConsumer = () => {
+    if (released) return;
+    released = true;
+    ptyConsumers = Math.max(0, ptyConsumers - 1);
+    if (ptyConsumers === 0) void stopPtyService();
+  };
+  server.once("close", releasePtyConsumer);
   server.on("upgrade", async (request, socket, head) => {
     const path = new URL(request.url ?? "/", "http://terminal.local").pathname;
     if (path !== "/api/terminal") return;
