@@ -109,3 +109,12 @@ The namespace prerequisite is not satisfied. Therefore no full regression was ru
 [4]: https://docs.github.com/actions/using-github-hosted-runners/about-larger-runners/about-larger-runners "GitHub Docs — Larger runners"
 
 [5]: https://docs.github.com/actions/using-jobs/choosing-the-runner-for-a-job "GitHub Docs — Choosing the runner for a job"
+
+
+## 6. Fresh attachment check for the requested ephemeral runner
+
+A fresh probe was executed from the actual current test shell before any project tests. It reported hostname `87cd0e940adf`, Linux kernel `6.1.102`, 6 CPUs, 3,941 MiB RAM, 2,047 MiB swap, shell process limit 15,740, and no readable cgroup PID limit. The simple `unshare --user --map-root-user true` probe returned `PASS` with exit code 0, but this is the ordinary managed sandbox and not the requested ephemeral runner. The repository self-hosted runner registry returned `total_count: 0`.
+
+The prior real GitHub-hosted run remains the only external runner evidence: it used `runnervm76f27` and failed the required UID-map operation with `Operation not permitted`. No ephemeral Linux VM/self-hosted runner with verified namespace capability is accessible to this execution session. Per the requested stop rule, no concurrent PTY test, OS cleanup test, full regression, release gates, or browser E2E was run after this attachment check.
+
+**EPHEMERAL RUNNER: NOT AVAILABLE**

@@ -1302,3 +1302,11 @@
 - [x] Determine whether a larger GitHub-hosted runner is configured or directly testable; record NOT AVAILABLE when not testable
 - [x] Determine whether a disposable self-hosted Linux VM or isolated container/VM with user namespaces is available; record NOT AVAILABLE
 - [x] Document exact runner requirements and preserve FULL REGRESSION: NOT VERIFIED and BROWSER E2E: BLOCKED
+
+## Ephemeral Namespace-Capable Runner Setup
+
+- [x] Determine that no isolated ephemeral Linux runner is accessible to this execution session; EPHEMERAL RUNNER: NOT AVAILABLE
+- [x] Probe the actual current session and record the prior runner's identity/capacity/namespace evidence; no privileged workaround used
+- [x] Do not run concurrent PTY 10/10 or OS cleanup because the required ephemeral namespace-capable runner was unavailable
+- [x] Do not run full regression or release gates because the PTY prerequisite was unavailable
+- [x] Preserve BROWSER E2E: BLOCKED and document actual infrastructure results; stop per the requested rule
