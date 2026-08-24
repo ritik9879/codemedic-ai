@@ -1038,3 +1038,16 @@
 - [x] Run Phase 2 focused tests, frozen-kernel regression, strict TypeScript, production build, and browser verification; focused 35/35, TypeScript 0 errors, build PASS, desktop/mobile screenshots PASS; broader frozen regression 314/316 with 2 known Phase 1 process-capacity failures
 - [x] Document Phase 2 evidence, limitations, and checkpoint results in docs/IDE-PHASE2-FINAL-REPORT.md
 - [x] Fix Phase 2 regression failures without weakening new behavior: active tab button semantics, backward-compatible workspace storage shape, and project-router contract expectation; resolved and verified in 35/35 focused tests
+
+## IDE Phase 2 Regression Restoration — Isolated PTY Verification
+
+- [x] Record exact failing test reproductions, resource limits, process counts, and cleanup state; sequential exact test incomplete, concurrent benchmark reproduced in the broad run, and manual-stop cleanup recorded
+- [x] Inspect available disposable isolation mechanisms without changing production limits or terminal behavior; Docker/Podman unavailable, cgroup creation denied, user/PID namespace available
+- [x] Create isolated test-only PTY execution support, or document why the safest available mechanism cannot be used; disposable /tmp unshare runner created outside the project
+- [x] Run both exact failures outside and inside the isolated environment with real PTY/process execution; concurrent PASS in isolation, sequential exact test NOT PASS while independent real diagnostic exited 0
+- [x] Run Phase 1 focused protection tests for stdin, stdout, stderr, resize, timeout, cleanup, WebSocket lifecycle, and duplicate start; isolated run did not complete and exposed descendant-zombie cleanup FAIL
+- [x] Run Phase 2 focused tests and desktop/mobile browser checks; 35/35 PASS and desktop/mobile checks PASS
+- [x] Run complete regression with exact files/tests/pass/fail/skip/duration results; isolated run exceeded its bound without a suite summary and remains NOT VERIFIED
+- [x] Run strict TypeScript and production build; TypeScript 0 errors and production build PASS
+- [x] Write the restoration report with PASS/FAIL/NOT_VERIFIED evidence and no fabricated claims in docs/IDE-PHASE2-PTY-REGRESSION-RESTORATION.md
+- [ ] Save and publish the restoration checkpoint without starting Phase 3 or adding debugger features
