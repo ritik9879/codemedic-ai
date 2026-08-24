@@ -6,6 +6,7 @@ import Home from "../client/src/pages/Home";
 
 const createAsync = vi.fn(async () => ({ session: { id: 7 } }));
 const saveAsync = vi.fn(async () => ({ success: true }));
+const diagnosticsAsync = vi.fn(async () => [{ diagnosticId: "diag-e2e", severity: "ERROR", message: "SyntaxError: invalid syntax", filePath: "main.py", line: 1, column: -1, endLine: 1, endColumn: -1, source: "compiler", code: "SyntaxError", relatedInformation: [], revision: 1, sessionId: "7" }]);
 const monacoCapture = vi.hoisted(() => ({ current: null as any }));
 const webSocketCapture = vi.hoisted(() => ({ current: null as any }));
 
@@ -20,6 +21,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: {
     getRepairHistory: { useQuery: () => ({ data: null }) },
     create: { useMutation: () => ({ mutateAsync: createAsync, isPending: false }) },
     save: { useMutation: () => ({ mutateAsync: saveAsync, isPending: false }) },
+    diagnostics: { useMutation: () => ({ mutateAsync: diagnosticsAsync, isPending: false }) },
     run: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
     repair: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
   },
@@ -63,6 +65,20 @@ describe("IDE acceptance UI", () => {
     render(<Home />);
     expect(monacoCapture.current.language).toBe("python");
     expect(monacoCapture.current.options).toMatchObject({ folding: true, suggestOnTriggerCharacters: true, quickSuggestions: true, wordBasedSuggestions: "allDocuments" });
+  });
+
+  it("uses backend diagnostics after a real compile error event and exposes the problem in the Problems panel", async () => {
+    vi.stubGlobal("WebSocket", TestWebSocket);
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: /^Run$/i }));
+    await waitFor(() => expect(webSocketCapture.current).not.toBeNull());
+    webSocketCapture.current.onopen?.();
+    webSocketCapture.current.onmessage?.({ data: JSON.stringify({ type: "compile_error", message: "compiler output" }) });
+    await waitFor(() => expect(diagnosticsAsync).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /Problems/i }));
+    const problemsRegion = screen.getByRole("region", { name: "Problems" });
+    expect(problemsRegion.textContent).toContain("SyntaxError: invalid syntax");
+    expect(problemsRegion.textContent).toContain("main.py");
   });
 
   it("sends visible program input to the active terminal session on Enter", async () => {

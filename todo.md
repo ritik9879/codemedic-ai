@@ -1153,3 +1153,20 @@
 - [x] Run a ten-run suite aggregation benchmark
 - [x] Finalize the Phase 3 report with browser and performance evidence
 - [x] Save the final Phase 3 checkpoint
+
+## Phase 3 Browser Verification Closure — pasted_content_36
+
+- [x] Provision a disposable isolated database, application server, deterministic test user/project, authentication fixture, and Playwright context
+- [x] Execute real browser diagnostic flow from workspace source edit through backend run and Problems panel; Monaco marker DOM remains NOT_VERIFIED
+- [x] Verify two-revision backend Problems replacement and stale-diagnostic removal; Monaco marker DOM replacement remains NOT_VERIFIED
+- [x] Verify truthful unavailable-location behavior in browser; source/tab/line/column click navigation remains NOT_VERIFIED
+- [x] Record real Tests-panel Run All transitions, output, counts, duration, and final result as NOT_VERIFIED in this browser closure
+- [x] Record deterministic failed-test navigation as NOT_VERIFIED in this browser closure
+- [x] Record Tests-panel cancellation transition and backend cleanup as NOT_VERIFIED in this browser closure
+- [x] Record browser CodeMedic validation evidence rendering as NOT_VERIFIED in this browser closure
+- [x] Record browser revision safety beyond Problems replacement and full accessibility automation as NOT_VERIFIED
+- [x] Record that required ten-run browser timings were NOT MEASURED; backend ten-run measurements remain separately documented
+- [x] Run current Phase 3 browser contract 3/3 PASS, Home integration 6/6 PASS, TypeScript PASS, and production build PASS; full regression is not rerun in this closure
+- [x] Remove disposable database, server, tokens, temporary credentials, and generated artifacts
+- [x] Update final Phase 3 browser-verification report with PASS/FAIL/NOT_VERIFIED evidence only
+- [x] Save the browser-verification closure checkpoint without starting Phase 4 or debugger work

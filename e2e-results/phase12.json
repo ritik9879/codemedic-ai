@@ -76,12 +76,12 @@
         {
           "title": "Phase 3 diagnostics and Tests browser contract",
           "file": "phase3.spec.ts",
-          "line": 19,
+          "line": 22,
           "column": 6,
           "specs": [
             {
               "title": "renders backend discovery and supports diagnostic panel navigation without production data",
-              "ok": false,
+              "ok": true,
               "tags": [],
               "tests": [
                 {
@@ -94,63 +94,107 @@
                     {
                       "workerIndex": 0,
                       "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 5931,
-                      "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('button', { name: 'Problems' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Problems' })\u001b[22m\n",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('button', { name: 'Problems' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Problems' })\u001b[22m\n\n    at /home/ubuntu/codemedic-ai/e2e/phase3.spec.ts:30:66",
-                        "location": {
-                          "file": "/home/ubuntu/codemedic-ai/e2e/phase3.spec.ts",
-                          "column": 66,
-                          "line": 30
-                        },
-                        "snippet": "\u001b[0m \u001b[90m 28 |\u001b[39m     \u001b[36mconst\u001b[39m enterWorkspace \u001b[33m=\u001b[39m page\u001b[33m.\u001b[39mgetByRole(\u001b[32m\"link\"\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[35m/Enter workspace/i\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 29 |\u001b[39m     \u001b[36mif\u001b[39m (\u001b[36mawait\u001b[39m enterWorkspace\u001b[33m.\u001b[39misVisible()) \u001b[36mawait\u001b[39m enterWorkspace\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 30 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m\"button\"\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m\"Problems\"\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                  \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 31 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m\"button\"\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m\"Tests\"\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m 32 |\u001b[39m\n \u001b[90m 33 |\u001b[39m     \u001b[36mconst\u001b[39m discovery \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m callTrpc\u001b[33m<\u001b[39m{ status\u001b[33m:\u001b[39m string\u001b[33m;\u001b[39m tests\u001b[33m:\u001b[39m \u001b[33mArray\u001b[39m\u001b[33m<\u001b[39m{ name\u001b[33m:\u001b[39m string }\u001b[33m>\u001b[39m }\u001b[33m>\u001b[39m(page\u001b[33m,\u001b[39m \u001b[32m\"workspace.discoverTests\"\u001b[39m\u001b[33m,\u001b[39m {\u001b[0m"
-                      },
-                      "errors": [
-                        {
-                          "location": {
-                            "file": "/home/ubuntu/codemedic-ai/e2e/phase3.spec.ts",
-                            "column": 66,
-                            "line": 30
-                          },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('button', { name: 'Problems' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Problems' })\u001b[22m\n\n\n\u001b[0m \u001b[90m 28 |\u001b[39m     \u001b[36mconst\u001b[39m enterWorkspace \u001b[33m=\u001b[39m page\u001b[33m.\u001b[39mgetByRole(\u001b[32m\"link\"\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[35m/Enter workspace/i\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 29 |\u001b[39m     \u001b[36mif\u001b[39m (\u001b[36mawait\u001b[39m enterWorkspace\u001b[33m.\u001b[39misVisible()) \u001b[36mawait\u001b[39m enterWorkspace\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 30 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m\"button\"\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m\"Problems\"\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                  \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 31 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m\"button\"\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m\"Tests\"\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m 32 |\u001b[39m\n \u001b[90m 33 |\u001b[39m     \u001b[36mconst\u001b[39m discovery \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m callTrpc\u001b[33m<\u001b[39m{ status\u001b[33m:\u001b[39m string\u001b[33m;\u001b[39m tests\u001b[33m:\u001b[39m \u001b[33mArray\u001b[39m\u001b[33m<\u001b[39m{ name\u001b[33m:\u001b[39m string }\u001b[33m>\u001b[39m }\u001b[33m>\u001b[39m(page\u001b[33m,\u001b[39m \u001b[32m\"workspace.discoverTests\"\u001b[39m\u001b[33m,\u001b[39m {\u001b[0m\n\u001b[2m    at /home/ubuntu/codemedic-ai/e2e/phase3.spec.ts:30:66\u001b[22m"
-                        }
-                      ],
+                      "status": "passed",
+                      "duration": 2993,
+                      "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-08-24T13:39:42.292Z",
+                      "startTime": "2026-08-24T14:13:45.275Z",
                       "annotations": [],
-                      "attachments": [
-                        {
-                          "name": "screenshot",
-                          "contentType": "image/png",
-                          "path": "/home/ubuntu/codemedic-ai/test-results/phase3-Phase-3-diagnostics-b23ab-ion-without-production-data/test-failed-1.png"
-                        },
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "/home/ubuntu/codemedic-ai/test-results/phase3-Phase-3-diagnostics-b23ab-ion-without-production-data/error-context.md"
-                        },
-                        {
-                          "name": "trace",
-                          "contentType": "application/zip",
-                          "path": "/home/ubuntu/codemedic-ai/test-results/phase3-Phase-3-diagnostics-b23ab-ion-without-production-data/trace.zip"
-                        }
-                      ],
-                      "errorLocation": {
-                        "file": "/home/ubuntu/codemedic-ai/e2e/phase3.spec.ts",
-                        "column": 66,
-                        "line": 30
-                      }
+                      "attachments": []
                     }
                   ],
-                  "status": "unexpected"
+                  "status": "expected"
                 }
               ],
               "id": "a64b8b583ae028ac2231-055ddcba69a00b38ab02",
               "file": "phase3.spec.ts",
-              "line": 22,
+              "line": 25,
+              "column": 3
+            }
+          ]
+        },
+        {
+          "title": "Phase 3 real browser diagnostics",
+          "file": "phase3.spec.ts",
+          "line": 54,
+          "column": 6,
+          "specs": [
+            {
+              "title": "runs a deterministic Python syntax error through the visible IDE and renders a truthful problem",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4566,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-08-24T14:13:48.582Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a64b8b583ae028ac2231-affe1649aab7e109d624",
+              "file": "phase3.spec.ts",
+              "line": 57,
+              "column": 3
+            }
+          ]
+        },
+        {
+          "title": "Phase 3 marker replacement",
+          "file": "phase3.spec.ts",
+          "line": 82,
+          "column": 6,
+          "specs": [
+            {
+              "title": "replaces stale diagnostic A with diagnostic B across source revisions",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5372,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-08-24T14:13:53.166Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a64b8b583ae028ac2231-cbe7ac97efe1c9a70e2f",
+              "file": "phase3.spec.ts",
+              "line": 85,
               "column": 3
             }
           ]
@@ -160,11 +204,11 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-08-24T13:39:40.139Z",
-    "duration": 8702.216999999999,
-    "expected": 0,
+    "startTime": "2026-08-24T14:13:43.412Z",
+    "duration": 15249.306,
+    "expected": 3,
     "skipped": 0,
-    "unexpected": 1,
+    "unexpected": 0,
     "flaky": 0
   }
 }
