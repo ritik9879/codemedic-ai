@@ -1170,3 +1170,21 @@
 - [x] Remove disposable database, server, tokens, temporary credentials, and generated artifacts
 - [x] Update final Phase 3 browser-verification report with PASS/FAIL/NOT_VERIFIED evidence only
 - [x] Save the browser-verification closure checkpoint without starting Phase 4 or debugger work
+
+## Phase 3 Remaining Browser Contract Closure — pasted_content_37
+
+- [x] Add stable browser-accessible diagnostic and located-marker counts; direct browser assertion of Monaco marker rendering remains NOT VERIFIED
+- [x] Preserve and document two-revision backend Problems replacement; direct Monaco marker replacement remains NOT VERIFIED
+- [x] Wire typed Tests-panel Run All to protected backend execution and render suite values; browser execution evidence remains NOT VERIFIED
+- [x] Preserve truthful source-location semantics; browser failed-test navigation remains NOT VERIFIED
+- [x] Wire typed Tests-panel Stop and STOPPING/CANCELLED state rendering; browser cancellation and OS cleanup evidence remains NOT VERIFIED
+- [x] Preserve backend-authoritative validation renderer; browser Run tests → Validate evidence remains NOT VERIFIED
+- [x] Preserve accessible control labels/status semantics; full browser accessibility automation remains NOT VERIFIED
+- [x] Record browser latency metrics as NOT MEASURED; prior backend helper benchmarks remain separately documented
+- [x] Record full no-exclusion regression as NOT VERIFIED for this closure; no fabricated summary used
+- [x] Run current focused Home/diagnostics/TestRunner 10/10, prior browser contract 3/3, TypeScript 0 errors, and production build PASS; broader gates remain inherited evidence
+- [x] Remove all disposable E2E resources and generated artifacts after verification
+- [x] Produce the pasted_content_37 evidence-bound report with PASS/FAIL/NOT VERIFIED and MEASURED/NOT MEASURED classifications
+- [x] Save the final closure checkpoint and stop without Phase 4, debugger, or notebook work
+
+- [x] Fix the typed Tests-panel status contract for STOPPING and rerun focused verification 10/10 PASS
