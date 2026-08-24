@@ -1204,3 +1204,16 @@
 - [x] Remove disposable resources, temporary instrumentation, tokens, and artifacts from the prior E2E run
 - [x] Finalize pasted_content_38 report with actual PASS, FAIL, NOT VERIFIED, and NOT MEASURED classifications
 - [x] Save final Phase 3 checkpoint and stop without Phase 4, debugger, or notebook work
+
+## Phase 3 Regression Recovery — pasted_content_39
+
+- [x] Reproduce each currently failing regression file individually with exact test names, failures, durations, and lifecycle/resource state
+- [x] Classify every reproduced failure using the requested evidence-based categories
+- [x] Diagnose PTY/process-capacity failures as aggregate `unshare: fork failed: Resource temporarily unavailable`; assertions and concurrency preserved
+- [x] Reproduce Phase 10 individually 4/4 PASS and record the prior aggregate output failure as not reproduced in isolation
+- [x] Apply minimal corrections: optional diagnostics hook compatibility and spawn-deferred prlimit lifecycle
+- [x] Rerun formerly failing files individually: RepairCenter 2/2, languages 5/5, performance 2/2, supervisor 2/2, clean terminal 15/15, Phase 10 4/4
+- [x] Run complete no-exclusion suite: 95 files, 336 tests, 93 files passed/1 failed/1 skipped, 334 tests passed/1 failed/1 skipped, 129.27s; failure remains PTY capacity contention
+- [x] Record available gates: Phase 3 focused 10/10, TypeScript 0 errors, production build PASS, ProcessSupervisor OS cleanup 2/2; browser deferred
+- [x] Update regression-recovery report with exact root causes and evidence-bound status
+- [x] Stop before browser verification because full regression remains unresolved; no Phase 4, debugger, or notebook work started

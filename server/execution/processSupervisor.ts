@@ -27,8 +27,10 @@ export class ProcessSupervisor {
     const isJava = command.endsWith("/java") || command === "java";
     const memoryLimit = isNode ? RESOURCE_LIMITS.nodeMemoryBytes : isJava ? RESOURCE_LIMITS.javaMemoryBytes : RESOURCE_LIMITS.memoryBytes;
     const processLimit = isNode ? Math.max(RESOURCE_LIMITS.processCount, 512) : RESOURCE_LIMITS.processCount;
-    const limiter = spawn("prlimit", [`--pid=${pid}`, `--cpu=${Math.ceil(RESOURCE_LIMITS.cpuMs / 1000)}`, `--as=${memoryLimit}`, `--nproc=${processLimit}`], { stdio: "ignore" });
-    limiter.unref();
+    child.once("spawn", () => {
+      const limiter = spawn("prlimit", [`--pid=${pid}`, `--cpu=${Math.ceil(RESOURCE_LIMITS.cpuMs / 1000)}`, `--as=${memoryLimit}`, `--nproc=${processLimit}`], { stdio: "ignore" });
+      limiter.unref();
+    });
     let exitPromise: Promise<number | null> | undefined;
     let settled = false;
     let settledCode: number | null = null;
