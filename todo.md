@@ -1239,3 +1239,16 @@
 - [x] Do not rerun release gates in unavailable runner; prior evidence preserved
 - [x] Update final report with exact environment evidence and PASS/FAIL/NOT VERIFIED status
 - [x] Stop with HIGH-CAPACITY RUNNER NOT AVAILABLE; browser verification remains blocked and no Phase 4/debugger/notebook work started
+
+## Ordered High-Capacity Regression and Phase 3 Closure
+
+- [x] Verify runner availability and document evidence: Linux 6.1.102 x86_64, 6 CPUs, ~3.9 GiB RAM, 2 GiB swap, process limit 15,740, cgroup PID limits unavailable, namespace probe 0, 139 total/39 user processes
+- [x] Do not run concurrent PTY: HIGH-CAPACITY RUNNER NOT AVAILABLE; prior current-sandbox result remains FAIL
+- [x] Do not run OS cleanup verification because concurrent PTY was blocked by missing runner
+- [x] Do not run full regression because required runner is unavailable and concurrent PTY did not succeed
+- [x] Preserve prior real summary: 95 files/336 tests, 334 passed, 1 failed, 1 skipped; zero-failure requirement remains unmet
+- [x] Do not rerun TypeScript/build under this blocked sequence; prior gate evidence remains preserved
+- [x] Keep Phase 3 browser E2E BLOCKED because all prior gates are not green
+- [x] Do not measure browser latency because browser E2E is blocked
+- [x] Finalize evidence-based blocked-status report and checkpoint
+- [x] Stop with HIGH-CAPACITY RUNNER: NOT AVAILABLE; no production/PTY/Phase 1/2 changes and no Phase 4/debugger/notebook work
