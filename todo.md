@@ -1264,3 +1264,13 @@
 - [x] Keep browser E2E blocked because the required runner and green regression are unavailable
 - [x] Do not measure browser latency because browser E2E is blocked
 - [x] Finalize evidence report and save blocked-status checkpoint
+
+## Attached High-Capacity Runner Proof — continuation from ddd17878
+
+- [x] Prove runner identity: it is still original sandbox `87cd0e940adf`, Linux 6.1.102, 6 CPUs, ~3.9 GiB RAM, process limit 15,740, namespace probe 0
+- [x] Stop with HIGH-CAPACITY RUNNER: NOT AVAILABLE; identity/capacity still matches original sandbox
+- [x] Do not run concurrent PTY or OS cleanup because required runner is unavailable
+- [x] Do not run full regression; prior real summary remains 95 files/336 tests, 334 passed, 1 failed, 1 skipped
+- [x] Do not run later release gates because required runner and green regression are unavailable
+- [x] Keep browser E2E and six latency measurements blocked because required runner and green regression are unavailable
+- [x] Finalize blocked-status report and save checkpoint

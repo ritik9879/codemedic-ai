@@ -130,3 +130,12 @@ The session was checked for the newly claimed disposable high-capacity runner be
 Accordingly, the newly claimed high-capacity runner could not be verified or used in this session. Per the required stop rule, concurrent PTY 10/10, OS cleanup, the complete no-exclusion regression, TypeScript/build reruns, browser E2E, and six browser latency measurements were not executed. No production code, PTY behavior, resource limits, Phase 1/2 code, assertions, expected outputs, or later-phase work was changed.
 
 Status: **HIGH-CAPACITY RUNNER: NOT AVAILABLE**; **CONCURRENT PTY: NOT VERIFIED**; **FULL REGRESSION: NOT VERIFIED / prior FAIL**; **PHASE 3: BLOCKED**; **BROWSER E2E: BLOCKED / NOT VERIFIED**. The prior complete summary remains **95 files / 336 tests, 334 passed, 1 failed, 1 skipped**; no zero-failure result is claimed. Phase 4, debugger, and notebook work were not started.
+
+
+## Checkpoint ddd17878 Attached-Runner Proof — 2026-08-24
+
+The user stated that a real disposable high-capacity runner was attached. Before executing any tests, the actual session was independently identified. It remained hostname `87cd0e940adf`, Linux x86_64 kernel `6.1.102`, **6 logical CPUs**, approximately **3,941 MiB RAM** and **2,047 MiB swap**, shell process limit **15,740**, unavailable cgroup PID capacity files, namespace probe status **0**, and **141 total / 41 user processes**. The active process tree was the ordinary managed CodeMedic development server. No Docker, Podman, CI variable, or attached high-capacity runner marker was available.
+
+This matches the original sandbox signature. Therefore the required isolated runner is not accessible to this session. Per the explicit instruction, execution stopped before concurrent PTY 10/10, OS cleanup, full regression, TypeScript, production build, browser E2E, and latency measurements. No production code, PTY behavior, resource limits, Phase 1/2, assertions, expected outputs, or later-phase work was changed.
+
+Final status: **HIGH-CAPACITY RUNNER: NOT AVAILABLE**; **CONCURRENT PTY: NOT VERIFIED**; **FULL REGRESSION: NOT VERIFIED / prior FAIL**; **PHASE 3: BLOCKED**; **BROWSER E2E: BLOCKED / NOT VERIFIED**. The last real regression summary remains **95 files / 336 tests, 334 passed, 1 failed, 1 skipped**. No zero-failure result is claimed. Phase 4, debugger, and notebook work were not started.
