@@ -1281,3 +1281,13 @@
 - [x] Confirm probe does not differ: it exactly matches the original sandbox signature
 - [x] Stop with HIGH-CAPACITY RUNNER: NOT AVAILABLE; original hostname/capacity remain
 - [x] Preserve FULL REGRESSION: NOT VERIFIED and BROWSER E2E: BLOCKED; no tests or product work executed
+
+## CI-only GitHub Actions Regression Runner — pasted_content_42
+
+- [x] Audit package scripts, existing test files, database migrations, and GitHub branch state
+- [x] Create `.github/workflows/codemedic-regression.yml` using a GitHub-hosted Linux runner and disposable MariaDB
+- [x] Add sanitized runner-capacity, PTY-concurrency, PTY-cleanup, Vitest, TypeScript, and build artifacts
+- [x] Ensure CI never runs browser E2E and never exposes secrets or production database credentials
+- [ ] Validate workflow syntax and trigger the workflow through GitHub CLI
+- [ ] Capture the actual GitHub Actions run result and artifact names
+- [x] Update the evidence report and stop after CI setup/verification

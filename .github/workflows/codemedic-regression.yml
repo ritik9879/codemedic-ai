@@ -1,0 +1,209 @@
+name: CodeMedic AI Regression
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Disposable PTY and full regression
+    runs-on: ${{ vars.CODEMEDIC_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci_root_password
+          MARIADB_DATABASE: codemedic_e2e
+          MARIADB_USER: e2e
+          MARIADB_PASSWORD: e2e_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+
+    env:
+      CI_DATABASE_URL: mysql://e2e:e2e_password@127.0.0.1:3306/codemedic_e2e
+      DATABASE_URL: mysql://e2e:e2e_password@127.0.0.1:3306/codemedic_e2e
+      CODEMEDIC_E2E: "1"
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Enable pnpm
+        shell: bash
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.4.1 --activate
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install compiler and runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends python3 gcc g++ clang util-linux procps mariadb-client
+
+      - name: Wait for disposable MariaDB
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if mysqladmin ping --protocol=tcp -h127.0.0.1 -P3306 -ue2e -pe2e_password --silent; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'MariaDB service did not become ready' >&2
+          exit 1
+
+      - name: Apply disposable schema
+        env:
+          DATABASE_URL: ${{ env.CI_DATABASE_URL }}
+        run: pnpm exec drizzle-kit push --dialect mysql --schema drizzle/schema.ts --force
+
+      - name: Seed deterministic disposable E2E data
+        env:
+          E2E_DATABASE_URL: ${{ env.CI_DATABASE_URL }}
+        run: node server/e2e/seed.mjs
+
+      - name: Runner capacity probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "runner_name=${RUNNER_NAME:-unknown}"
+            echo "runner_os=${RUNNER_OS:-unknown}"
+            echo "runner_arch=${RUNNER_ARCH:-unknown}"
+            echo "hostname=$(hostname)"
+            echo "os=$(awk -F= '/^PRETTY_NAME=/{gsub(/\"/,\"\",$2); print $2}' /etc/os-release)"
+            echo "kernel=$(uname -srvm)"
+            echo "cpu_count=$(nproc)"
+            echo 'ram_and_swap_mb:'
+            free -m
+            echo "process_limit=$(ulimit -u)"
+            for file in /sys/fs/cgroup/pids.current /sys/fs/cgroup/pids.max /sys/fs/cgroup/pids/pids.current /sys/fs/cgroup/pids/pids.max; do
+              if [[ -r "$file" ]]; then echo "$file=$(cat "$file")"; fi
+            done
+            unshare --user --map-root-user true >/dev/null 2>&1 && echo 'namespace_capability=PASS' || echo 'namespace_capability=FAIL'
+            echo "container_or_vm=$(systemd-detect-virt 2>/dev/null || echo unknown)"
+          } | tee runner-capacity.txt
+
+      - name: Concurrent PTY 10/10
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            echo "command=pnpm exec vitest run server/execution/kernel.performance.test.ts --reporter=verbose"
+            date -u +%FT%TZ
+            pnpm exec vitest run server/execution/kernel.performance.test.ts --reporter=verbose
+          } 2>&1 | tee pty-concurrency.txt
+
+      - name: OS-level PTY cleanup
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "checked_at=$(date -u +%FT%TZ)"
+            echo 'candidate_test_processes:'
+            pgrep -af 'pty_reaper|pty_service|pty-service|compiler' || true
+            echo 'zombie_processes:'
+            ps -eo pid=,ppid=,stat=,comm= | awk '$3 ~ /Z/ {print}' || true
+            echo 'orphan_candidates:'
+            ps -eo pid=,ppid=,stat=,comm= | awk '$2 == 1 {print}' || true
+          } | tee pty-cleanup.txt
+          if grep -Eq 'pty_reaper|pty_service|pty-service' pty-cleanup.txt; then
+            echo 'A test-created PTY helper remains' >&2
+            exit 1
+          fi
+          if grep -Eq ' Z|Z ' pty-cleanup.txt; then
+            echo 'A zombie process remains' >&2
+            exit 1
+          fi
+
+      - name: Complete no-exclusion Vitest regression
+        id: vitest
+        shell: bash
+        run: |
+          set +e
+          pnpm test > vitest-full.log 2>&1
+          status=$?
+          cat vitest-full.log
+          {
+            echo "command=pnpm test"
+            grep -E '^(Test Files|Tests|  [0-9]+ passed|  [0-9]+ failed|  [0-9]+ skipped|Duration)' vitest-full.log || true
+            if ! grep -Eq 'Test Files|Tests ' vitest-full.log; then
+              echo 'FULL REGRESSION: NOT VERIFIED (no final Vitest summary)'
+            fi
+            echo "exit_code=$status"
+          } > vitest-summary.txt
+          cat vitest-summary.txt
+          exit "$status"
+
+      - name: TypeScript
+        if: steps.vitest.outcome == 'success'
+        shell: bash
+        run: |
+          set +e
+          pnpm check > typescript.log 2>&1
+          status=$?
+          cat typescript.log
+          if [[ "$status" -eq 0 ]]; then echo 'TypeScript: PASS (0 errors)' > typescript.txt; else { echo "TypeScript: FAIL (exit $status)"; cat typescript.log; } > typescript.txt; fi
+          cat typescript.txt
+          exit "$status"
+
+      - name: Production build
+        if: steps.vitest.outcome == 'success'
+        shell: bash
+        run: |
+          set +e
+          pnpm build > build.log 2>&1
+          status=$?
+          cat build.log
+          if [[ "$status" -eq 0 ]]; then echo 'Production build: PASS' > build.txt; else { echo "Production build: FAIL (exit $status)"; cat build.log; } > build.txt; fi
+          cat build.txt
+          exit "$status"
+
+      - name: Write blocked release-gate artifacts
+        if: steps.vitest.outcome != 'success'
+        shell: bash
+        run: |
+          echo 'TypeScript: NOT RUN (full regression did not pass)' > typescript.txt
+          echo 'Production build: NOT RUN (full regression did not pass)' > build.txt
+
+      - name: Upload sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codemedic-regression-evidence
+          path: |
+            runner-capacity.txt
+            pty-concurrency.txt
+            pty-cleanup.txt
+            vitest-summary.txt
+            typescript.txt
+            build.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Browser E2E gate
+        if: always()
+        shell: bash
+        run: |
+          echo 'Browser E2E: BLOCKED until concurrent PTY, OS cleanup, and full regression are green.'
