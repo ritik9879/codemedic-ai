@@ -1073,3 +1073,13 @@
 - [x] Re-run Phase 1 focused, Phase 2 focused, strict TypeScript, production build, desktop browser, and mobile browser verification; Phase 1/lifecycle 24/24, Phase 2 35/35, TypeScript 0 errors, build PASS, desktop/mobile PASS
 - [x] Update the final report with exact test files, counts, durations, Groq result, and PASS/READY WITH LIMITATIONS/NOT VERIFIED decisions in docs/IDE-PHASE2-PTY-REGRESSION-FIX-REPORT.md
 - [x] Save the attached-requirements checkpoint and stop before Phase 3 or debugger work; published version a13ee33a
+
+## Attached Evidence-History Timeout Closure
+
+- [x] Reproduce only `server/project.evidence-history.phase7.test.ts` with exact command, timestamps, timeout, stalled case, and process state; backend operations completed through validation, then the test remained pending beyond the 75-second bound
+- [x] Verify disposable database availability, database reachability, schema tables, pool state, and non-production isolation; no local disposable DB runtime was available, TiDB ping/tables passed, and probe pool shutdown hung beyond 15 seconds
+- [x] Determine whether the pending operation is test logic, connectivity, schema/migration, pool, teardown, or environment-related using actual evidence; connectivity/schema passed, but pending promise and lifecycle root cause remain NOT VERIFIED
+- [x] Apply only a proven minimal database/test-environment fix, or document why no safe fix can be applied; no speculative fix, production-data change, timeout increase, skip, mock, or assertion weakening was applied
+- [x] Re-run the exact evidence-history test and record its actual completion result; it remained NOT VERIFIED after the bounded run
+- [x] Re-run the complete regression and all release gates without exclusions; complete isolated regression remained NOT VERIFIED at the evidence-history test, while release gates passed
+- [x] Finalize the evidence-history report and checkpoint without starting Phase 3 or debugger work; report updated, checkpoint pending

@@ -84,6 +84,16 @@ A temporary ten-run benchmark was executed outside production code. The benchmar
 
 The cleanup measurement did not meet the desired low-latency target; it included the 10-second runtime timeout in the temporary benchmark path. The dedicated OS cleanup suite nevertheless passed its absence assertions. The temporary benchmark and disposable harnesses were removed after measurement.
 
+## Evidence-history timeout investigation
+
+The exact isolated reproduction used this command: `timeout --foreground --kill-after=5s 75s pnpm vitest run server/project.evidence-history.phase7.test.ts --pool=forks --maxWorkers=1 --minWorkers=1 --reporter=verbose`. It started at **2026-08-24T10:20:59.485Z** with a 75-second test bound and a 5-second kill-after bound. The single case was `persists security and independent validation evidence for an owned project`.
+
+The test emitted successful backend evidence for compiler execution at **10:21:09.031Z** (`exitCode: 0`), security analysis at **10:21:09.512Z** (`findings: 0`, `riskLevel: LOW`), and validation at **10:21:10.842Z** (`decision: REJECT`). It then remained pending without producing a Vitest completion summary. The reproduction was terminated after the bounded diagnostic period. Because the test’s final assertion and `afterEach` teardown did not emit completion evidence, the exact pending promise was not proven to be a particular SQL statement; no speculative production fix was applied.
+
+A read-only database probe showed that `DATABASE_URL` was present and pointed to a TiDB MySQL endpoint; the non-secret metadata was `mysql`, host `gateway03.us-east-1.prod.aws.tidbcloud.com`, port `4000`, and database `6BmhAnFzM4FgXWyr6ECeVb`. `SELECT 1` passed, all seven required tables were present (`projects`, `project_files`, `project_versions`, `validation_history`, `security_history`, `terminal_sessions`, and `execution_runs`), and `SHOW PROCESSLIST` showed one active probe query in `autocommit`. No local `mariadbd`, `mysqld`, Docker, or Podman runtime was available, so a dedicated disposable database could not be provisioned in this sandbox. The probe itself did not return from client pool shutdown within its 15-second bound, which is evidence of a database-client/environment lifecycle issue but not sufficient to identify the exact production cause.
+
+**Investigation decision:** classification remains **NOT VERIFIED / environment or database-client lifecycle not isolated**. No timeout increase, test exclusion, assertion weakening, mock, schema change, production-data change, or PTY change was made.
+
 ## Reproducible verification commands and durations
 
 The latest required gate runs were executed with the following exact test files and measured durations:
@@ -93,9 +103,10 @@ The latest required gate runs were executed with the following exact test files 
 | Phase 1 and cleanup | `server/execution.clean.compiler-terminal.test.ts`, `server/execution/terminal.rebuild.phase.test.ts`, `server/execution/process.cleanup.os.test.ts` | 24 | 28.64 s | PASS |
 | Phase 2 focused | `server/editorState.phase2.test.ts`, `server/ideCommands.phase2.test.ts`, `server/problemParser.phase2.test.ts`, `server/project.workspace.phase2.test.ts`, `server/validation/testEngine.phase2.test.ts`, `server/workspaceSearch.phase2.test.ts`, `server/workspaceStorage.phase2.test.ts`, `server/workspaceTree.phase2.test.ts`, `server/Home.integration.test.tsx`, `server/frontend.panels.contract.test.tsx` | 35 | 6.57 s | PASS |
 | Groq credential check | `server/groq.credentials.test.ts` | 1 | 3.24 s | PASS |
+| Evidence-history isolated test | `server/project.evidence-history.phase7.test.ts` | 1 | Bounded at 75 s; no completion summary | NOT VERIFIED |
 | Complete isolated regression | All Vitest files via `/tmp/codemedic-isolated-pty-tests.sh full` with no exclusions | Historical target 316 | Bounded run did not reach summary | NOT VERIFIED |
 
-The complete isolated run used `unshare --user --map-root-user --pid --fork --mount-proc`, serial Vitest workers, and no production database or production terminal. It progressed through the suite but remained active at `server/project.evidence-history.phase7.test.ts`, so it was stopped after the bounded diagnostic period. This is recorded as NOT VERIFIED, not as a failure or pass.
+The complete isolated run used `unshare --user --map-root-user --pid --fork --mount-proc`, serial Vitest workers, and no production terminal. It progressed through the suite but remained active at `server/project.evidence-history.phase7.test.ts`, so it was stopped after the bounded diagnostic period. The exact-test reproduction separately confirmed successful execution, security, and validation logs before the pending completion. This is recorded as NOT VERIFIED, not as a failure or pass.
 
 ## Remaining limitations and non-claims
 
