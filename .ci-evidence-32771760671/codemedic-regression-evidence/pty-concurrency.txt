@@ -1,0 +1,39 @@
+command=pnpm exec vitest run server/execution/kernel.performance.test.ts --reporter=verbose
+2026-08-24T20:04:54Z
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/home/runner/work/codemedic-ai/codemedic-ai[39m
+
+[90mstdout[2m | server/execution/kernel.performance.test.ts[2m > [22m[2mexecution kernel measured performance[2m > [22m[2mmeasures ten sequential startup-to-cleanup runs
+[22m[39mKERNEL_PERF_SEQUENTIAL {"min":6.400876000000039,"median":8.432034000000044,"average":19.6131256,"max":105.63419299999998}
+
+ [32m✓[39m server/execution/kernel.performance.test.ts[2m > [22mexecution kernel measured performance[2m > [22mmeasures ten sequential startup-to-cleanup runs
+ [31m×[39m server/execution/kernel.performance.test.ts[2m > [22mexecution kernel measured performance[2m > [22mmeasures ten concurrent-session runs and verifies output isolation
+[31m   → expected 'unshare: write failed /proc/self/uid_…' to contain 'concurrent-0-0'[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m server/execution/kernel.performance.test.ts[2m > [22mexecution kernel measured performance[2m > [22mmeasures ten concurrent-session runs and verifies output isolation
+[31m[1mAssertionError[22m: expected 'unshare: write failed /proc/self/uid_…' to contain 'concurrent-0-0'[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- concurrent-0-0[39m
+[31m+ unshare: write failed /proc/self/uid_map: Operation not permitted[39m
+[31m+[39m
+
+[36m [2m❯[22m server/execution/kernel.performance.test.ts:[2m38:101[22m[39m
+    [90m 36| [39m      handles[33m.[39m[34mforEach[39m(handle [33m=>[39m handle[33m.[39m[34munsubscribe[39m())[33m;[39m
+    [90m 37| [39m      [34mexpect[39m(outputs[33m.[39msize)[33m.[39m[34mtoBe[39m([34m10[39m)[33m;[39m
+    [90m 38| [39m      [35mfor[39m ([35mlet[39m index [33m=[39m [34m0[39m[33m;[39m index [33m<[39m [34m10[39m[33m;[39m index [33m+=[39m [34m1[39m) [34mexpect[39m(outputs[33m.[39m[35mget[39m([32m`[39m…
+    [90m   | [39m                                                                                                    [31m^[39m
+    [90m 39| [39m    }
+    [90m 40| [39m    [35mconst[39m measured [33m=[39m [34mstats[39m(elapsedRuns)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 20:04:55
+[2m   Duration [22m 994ms[2m (transform 214ms, setup 0ms, collect 261ms, tests 277ms, environment 0ms, prepare 82ms)[22m
+

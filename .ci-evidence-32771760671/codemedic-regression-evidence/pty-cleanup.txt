@@ -1,0 +1,30 @@
+checked_at=2026-08-24T20:04:56Z
+candidate_test_processes:
+zombie_processes:
+orphan_candidates:
+    138       1 S<s  systemd-journal
+    199       1 SLsl multipathd
+    203       1 Ss   systemd-udevd
+    342       1 Ss   hv_kvp_daemon
+    463       1 Ss   systemd-resolve
+    555       1 Ss   haveged
+    694       1 Ss   systemd-network
+    754       1 Ss   dbus-daemon
+    759       1 Ss   networkd-dispat
+    762       1 Ss   php-fpm8.3
+    763       1 Ssl  polkitd
+    773       1 Ss   systemd-logind
+    775       1 Ssl  udisksd
+    776       1 Ss   python3
+    802       1 Ss   cron
+    834       1 Ssl  containerd
+    840       1 Ss+  agetty
+    854       1 Ss+  agetty
+    905       1 Ss   systemd
+    907       1 S    chronyd
+    911       1 Ssl  rsyslogd
+    956       1 Ssl  ModemManager
+   1063       1 Ssl  dockerd
+   1861       1 Ssl  hosted-compute-
+   2139       1 Sl   containerd-shim
+   3019       1 Ssl  packagekitd

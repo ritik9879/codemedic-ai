@@ -1288,9 +1288,17 @@
 - [x] Create `.github/workflows/codemedic-regression.yml` using a GitHub-hosted Linux runner and disposable MariaDB
 - [x] Add sanitized runner-capacity, PTY-concurrency, PTY-cleanup, Vitest, TypeScript, and build artifacts
 - [x] Ensure CI never runs browser E2E and never exposes secrets or production database credentials
-- [ ] Validate workflow syntax and trigger the workflow through GitHub CLI
-- [ ] Capture the actual GitHub Actions run result and artifact names
+- [x] Validate workflow syntax and trigger the workflow through GitHub CLI; real run completed with the namespace-gated PTY failure recorded
+- [x] Capture the actual GitHub Actions run result and artifact names from run 32771760671
 - [x] Update the evidence report and stop after CI setup/verification
 
 - [x] Fix CI bootstrap by removing premature actions/setup-node pnpm cache resolution; local workflow validation passes
-- [ ] Fix CI schema command: explicit drizzle-kit CLI flags discarded configured DATABASE_URL on the GitHub runner; rerun the real workflow
+- [x] Fix CI schema command by using drizzle.config.ts; real rerun reached the namespace-gated PTY test
+
+## CI Namespace Capability Investigation
+
+- [x] Identify the exact unshare namespace/user-namespace operation required by the existing concurrent PTY test
+- [x] Record actual standard GitHub-hosted runner capacity and namespace results
+- [x] Determine whether a larger GitHub-hosted runner is configured or directly testable; record NOT AVAILABLE when not testable
+- [x] Determine whether a disposable self-hosted Linux VM or isolated container/VM with user namespaces is available; record NOT AVAILABLE
+- [x] Document exact runner requirements and preserve FULL REGRESSION: NOT VERIFIED and BROWSER E2E: BLOCKED

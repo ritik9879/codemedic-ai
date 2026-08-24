@@ -1,0 +1,14 @@
+runner_name=GitHub Actions 1000000005
+runner_os=Linux
+runner_arch=X64
+hostname=runnervm76f27
+os=
+kernel=Linux 6.17.0-1022-azure #22-Ubuntu SMP Mon Jul 27 17:24:03 UTC 2026 x86_64
+cpu_count=2
+ram_and_swap_mb:
+               total        used        free      shared  buff/cache   available
+Mem:            7938        1324        2615          48        4361        6614
+Swap:           3071           0        3071
+process_limit=31633
+namespace_capability=FAIL
+container_or_vm=microsoft
