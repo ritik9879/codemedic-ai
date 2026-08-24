@@ -1217,3 +1217,15 @@
 - [x] Record available gates: Phase 3 focused 10/10, TypeScript 0 errors, production build PASS, ProcessSupervisor OS cleanup 2/2; browser deferred
 - [x] Update regression-recovery report with exact root causes and evidence-bound status
 - [x] Stop before browser verification because full regression remains unresolved; no Phase 4, debugger, or notebook work started
+
+## Final Aggregate PTY Capacity Closure — pasted_content_40
+
+- [x] Reproduce aggregate PTY failure with exact unshare error, 193 baseline processes, 70 user processes, 0 zombies, and individual-pass comparison
+- [x] Record high-capacity isolated runner as NOT AVAILABLE: no Docker/Podman or attached VM; production limits unchanged
+- [x] Verify deterministic concurrent PTY test: sequential 10/10 PASS; concurrent 10-session run FAIL at concurrent-4-8 with unshare fork resource error
+- [x] Verify 0 zombies before capacity test; post-run wrapper was terminated after failure and no cleanup claim beyond observed evidence is made
+- [x] Attempt complete no-exclusion suite: latest attempt exited 137 before summary; last complete summary remains 93 files passed/1 failed/1 skipped and 334 tests passed/1 failed/1 skipped
+- [x] Preserve available gates: Phase 3 focused 10/10, TypeScript 0 errors, production build PASS, ProcessSupervisor OS cleanup 2/2; browser blocked
+- [x] Preserve individual PASS evidence: RepairCenter 2/2, language kernel 5/5, performance 2/2, ProcessSupervisor 2/2, compiler-terminal 15/15, Phase 10 4/4
+- [x] Update aggregate-capacity report with exact evidence and PASS/FAIL/NOT VERIFIED status
+- [x] Stop before browser verification because aggregate regression remains unresolved; no Phase 4, debugger, or notebook work started
