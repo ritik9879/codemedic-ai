@@ -1097,3 +1097,15 @@
 - [x] Run the complete regression without exclusions only after the exact test passes; record actual file/test counts and duration; run attempted, remained pending at external Groq case, no summary, NOT VERIFIED
 - [x] Re-run all release gates and finalize the evidence-history report; latest selected gates 14 files/60 tests PASS, TypeScript/build PASS, prior desktop/mobile PASS
 - [x] Save a checkpoint and stop before Phase 3 or debugger work; checkpoint pending
+
+## Attached Final Full Regression / Groq Runner Closure
+
+- [x] Preserve scope: do not modify terminal/PTY, IDE, Phase 1/2 product logic, Phase 3, or debugger
+- [x] Run the exact standalone Groq test and record non-secret command, environment metadata, timing, endpoint metadata, status, and timeout behavior; direct Vitest 1/1 PASS, 2.30 s test time, no credentials exposed
+- [x] Run the exact Groq test under the full-runner configuration and record the actual pending/failure outcome without mocking or skipping; package-script forms collected the broad suite and remained pending at Groq, no final HTTP status
+- [x] Compare standalone and full-runner non-secret metadata: environment, endpoint, timeout, proxy, network, runner, workers, hooks, database, process, and HTTP client settings; runner argument handling and observed worker behavior differed
+- [x] Determine the evidence-supported Groq discrepancy category without guessing or exposing credentials; worker/runner configuration plus external provider latency are supported categories, credential difference is not proven
+- [x] Preserve disposable MariaDB regression protection and verify health before and resource cleanup after the full run; disposable MariaDB bootstrap/migrations/cleanup passed in the authoritative run, and the latest bounded run left no MariaDB pidfile
+- [x] Run complete regression with no exclusions and record exact files, passed, failed, skipped, and duration; direct no-exclusion run attempted for 300 seconds but emitted no summary/counts, so FULL REGRESSION remains NOT VERIFIED
+- [x] Re-run all release gates and update the final report with Groq full-suite and overall decisions; latest selected gates 14 files/60 tests PASS, standalone Groq 1/1 PASS, TypeScript/build PASS, desktop/mobile PASS, report updated
+- [x] Save a checkpoint and stop before Phase 3 or debugger work; checkpoint pending
