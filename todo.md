@@ -1274,3 +1274,10 @@
 - [x] Do not run later release gates because required runner and green regression are unavailable
 - [x] Keep browser E2E and six latency measurements blocked because required runner and green regression are unavailable
 - [x] Finalize blocked-status report and save checkpoint
+
+## Real High-Capacity Runner Attachment Proof — checkpoint e97db813
+
+- [x] Execute mandatory probe: hostname 87cd0e940adf, Linux 6.1.102, 6 CPUs, 3,941 MiB RAM, 2,047 MiB swap, process limit 15,740, cgroup PID files unavailable, unshare 0, Docker marker present
+- [x] Confirm probe does not differ: it exactly matches the original sandbox signature
+- [x] Stop with HIGH-CAPACITY RUNNER: NOT AVAILABLE; original hostname/capacity remain
+- [x] Preserve FULL REGRESSION: NOT VERIFIED and BROWSER E2E: BLOCKED; no tests or product work executed

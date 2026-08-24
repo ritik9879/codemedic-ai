@@ -139,3 +139,12 @@ The user stated that a real disposable high-capacity runner was attached. Before
 This matches the original sandbox signature. Therefore the required isolated runner is not accessible to this session. Per the explicit instruction, execution stopped before concurrent PTY 10/10, OS cleanup, full regression, TypeScript, production build, browser E2E, and latency measurements. No production code, PTY behavior, resource limits, Phase 1/2, assertions, expected outputs, or later-phase work was changed.
 
 Final status: **HIGH-CAPACITY RUNNER: NOT AVAILABLE**; **CONCURRENT PTY: NOT VERIFIED**; **FULL REGRESSION: NOT VERIFIED / prior FAIL**; **PHASE 3: BLOCKED**; **BROWSER E2E: BLOCKED / NOT VERIFIED**. The last real regression summary remains **95 files / 336 tests, 334 passed, 1 failed, 1 skipped**. No zero-failure result is claimed. Phase 4, debugger, and notebook work were not started.
+
+
+## Checkpoint e97db813 Mandatory Attachment Proof — 2026-08-24
+
+The mandatory probe was executed from the actual test shell before any tests. It reported hostname **87cd0e940adf**, Linux x86_64 kernel **6.1.102**, **6 CPUs**, approximately **3,941 MiB RAM**, **2,047 MiB swap**, shell process limit **15,740**, unavailable cgroup PID files, namespace capability `unshare_status=0`, and **142 total / 42 user processes**. `/proc/1/cgroup` reported `0::/init.scope`; a Docker marker was present, but no separate CI/VM identity was present. These values match the original sandbox signature exactly.
+
+The claimed high-capacity runner is therefore not accessible from this execution session. Per the strict stop rule, no concurrent PTY test, OS cleanup test, full regression, TypeScript check, production build, browser verification, or latency measurement was run. No production code, PTY behavior, resource limits, Phase 1/2, assertions, expected results, or later-phase work was changed.
+
+Final status: **HIGH-CAPACITY RUNNER: NOT AVAILABLE**; **FULL REGRESSION: NOT VERIFIED**; **BROWSER E2E: BLOCKED**. No evidence from the prior sandbox is upgraded or relabeled as high-capacity-runner evidence. Phase 4, debugger, and notebook work were not started.
