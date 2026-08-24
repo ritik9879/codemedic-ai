@@ -1064,3 +1064,12 @@
 - [x] Run the complete regression, strict TypeScript, and production build; TypeScript PASS and build PASS, complete regression NOT VERIFIED because broad runs did not reach a summary
 - [x] Write the final defect-fix report with exact PID evidence and PASS/FAIL/NOT_VERIFIED classifications in docs/IDE-PHASE2-PTY-REGRESSION-FIX-REPORT.md
 - [x] Save the fix checkpoint and stop before Phase 3 or debugger work; published version 4b906e25
+
+## Attached Final Phase 2 Regression Closure
+
+- [x] Attempt the complete 316-test suite in the highest-capacity isolated environment available without skipping tests, weakening assertions, or using production data; disposable user/PID namespace run used no exclusions but stalled in the database-backed evidence-history test, so NOT VERIFIED
+- [x] Diagnose the Groq credential test through the permitted managed secret/environment path without exposing or modifying credentials; managed config had no Groq connector, injected key was present, and the actual test passed 1/1
+- [x] Re-run and preserve OS cleanup 5/5 evidence for normal exit, Ctrl+C, timeout, manual stop, and WebSocket disconnect; all five process-table assertions reported ABSENT=true
+- [x] Re-run Phase 1 focused, Phase 2 focused, strict TypeScript, production build, desktop browser, and mobile browser verification; Phase 1/lifecycle 24/24, Phase 2 35/35, TypeScript 0 errors, build PASS, desktop/mobile PASS
+- [x] Update the final report with exact test files, counts, durations, Groq result, and PASS/READY WITH LIMITATIONS/NOT VERIFIED decisions in docs/IDE-PHASE2-PTY-REGRESSION-FIX-REPORT.md
+- [ ] Save the attached-requirements checkpoint and stop before Phase 3 or debugger work

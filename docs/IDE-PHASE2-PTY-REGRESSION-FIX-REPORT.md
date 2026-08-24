@@ -8,7 +8,7 @@
 
 The real descendant-process cleanup defect was reproduced, traced, and fixed without changing resource limits or weakening assertions. The focused WebSocket-to-PTY compiler/terminal suite passed **19/19**. The dedicated OS-level cleanup suite passed **5/5**, covering normal exit, Ctrl+C, timeout, manual stop, and WebSocket disconnect. The new cleanup-and-stream regression suite passed **2/2**, and the Phase 2 focused suite passed **35/35**.
 
-The requested complete **316/316** regression result was **not obtained**. A broad run did not reach a Vitest summary because the existing parallel PTY/process-capacity contention remained, and the separate Groq credential check did not return within its bounded diagnostic. No full-suite PASS is claimed.
+The requested complete **316/316** regression result remains **NOT VERIFIED**. The complete suite was attempted in the disposable user/PID namespace with serial workers and no test exclusions, but it remained blocked in the database-backed evidence-history test and did not reach a Vitest summary. The actual Groq credential test subsequently passed. No full-suite PASS is claimed.
 
 > The cleanup claim is based on process-table assertions over captured root and descendant PIDs, not on exit callbacks alone.
 
@@ -60,14 +60,16 @@ The real WebSocket-to-PTY acceptance tests passed. They exercised compiler launc
 | Verification | Result | Actual result |
 |---|---|---|
 | New PTY closure suite | PASS | 2 tests passed. |
-| Real compiler-terminal focused suite | PASS | 19 tests passed across the clean compiler-terminal and rebuilt terminal suites. |
-| OS-level cleanup suite | PASS | 5 tests passed. |
-| Phase 2 focused suite | PASS | 10 files, 35 tests passed. |
-| Strict TypeScript | PASS | `pnpm exec tsc --noEmit` completed with no errors. |
-| Production build | PASS | Vite frontend and esbuild server bundle completed; only the pre-existing large-chunk warning was emitted. |
+| Phase 1 focused compiler-terminal and lifecycle suite | PASS | 24 tests passed: clean compiler-terminal 15, rebuilt terminal 4, OS cleanup 5. |
+| Real compiler-terminal acceptance | PASS | 19 interactive compiler/terminal tests passed across the clean and rebuilt suites; C output included `Enter your name: Ritik\\r\\nHello Ritik\\r\\n` and C++ produced the same expected greeting. |
+| OS-level cleanup suite | PASS | 5 tests passed with `ABSENT=true` for normal exit, Ctrl+C, timeout, manual stop, and WebSocket disconnect. |
+| Phase 2 focused suite | PASS | 10 files, 35 tests passed in the latest rerun. |
+| Groq credential test | PASS | Actual `server/groq.credentials.test.ts` passed: 1 test, 2.96 s; the credential value was not printed. |
+| Strict TypeScript | PASS | Latest `pnpm exec tsc --noEmit` completed with 0 errors. |
+| Production build | PASS | Latest Vite frontend and esbuild server bundle completed; only the pre-existing large-chunk warning was emitted. |
 | Desktop browser render | PASS | Authenticated 1280×720 preview rendered the frozen explorer, editor, terminal, diagnostics, and Repair Center. |
 | Mobile browser render | PASS | Authenticated 390×844 preview retained the editor, terminal, controls, and compact scrolling layout. |
-| Full regression | NOT VERIFIED | Serial and broad attempts did not reach a complete Vitest summary. No 316/316 claim is made. |
+| Full 316-test regression | NOT VERIFIED | Complete isolated run used no exclusions but stalled in the database-backed evidence-history test before a summary; no 316/316 claim is made. |
 
 ## Performance benchmark
 
@@ -82,13 +84,26 @@ A temporary ten-run benchmark was executed outside production code. The benchmar
 
 The cleanup measurement did not meet the desired low-latency target; it included the 10-second runtime timeout in the temporary benchmark path. The dedicated OS cleanup suite nevertheless passed its absence assertions. The temporary benchmark and disposable harnesses were removed after measurement.
 
+## Reproducible verification commands and durations
+
+The latest required gate runs were executed with the following exact test files and measured durations:
+
+| Command scope | Files | Tests | Duration | Result |
+|---|---|---:|---:|---|
+| Phase 1 and cleanup | `server/execution.clean.compiler-terminal.test.ts`, `server/execution/terminal.rebuild.phase.test.ts`, `server/execution/process.cleanup.os.test.ts` | 24 | 28.64 s | PASS |
+| Phase 2 focused | `server/editorState.phase2.test.ts`, `server/ideCommands.phase2.test.ts`, `server/problemParser.phase2.test.ts`, `server/project.workspace.phase2.test.ts`, `server/validation/testEngine.phase2.test.ts`, `server/workspaceSearch.phase2.test.ts`, `server/workspaceStorage.phase2.test.ts`, `server/workspaceTree.phase2.test.ts`, `server/Home.integration.test.tsx`, `server/frontend.panels.contract.test.tsx` | 35 | 6.57 s | PASS |
+| Groq credential check | `server/groq.credentials.test.ts` | 1 | 3.24 s | PASS |
+| Complete isolated regression | All Vitest files via `/tmp/codemedic-isolated-pty-tests.sh full` with no exclusions | Historical target 316 | Bounded run did not reach summary | NOT VERIFIED |
+
+The complete isolated run used `unshare --user --map-root-user --pid --fork --mount-proc`, serial Vitest workers, and no production database or production terminal. It progressed through the suite but remained active at `server/project.evidence-history.phase7.test.ts`, so it was stopped after the bounded diagnostic period. This is recorded as NOT VERIFIED, not as a failure or pass.
+
 ## Remaining limitations and non-claims
 
-The complete 316-test regression was not verified. The broad environment still exhibits PTY/process-capacity contention when concurrent process-heavy tests are combined with the wider suite. The independent Groq credential check did not return within its current bounded diagnostic; an inherited earlier diagnostic recorded provider HTTP 403. This is external credential/provider evidence and is not a terminal/compiler code result.
+The complete 316-test regression remains not verified. The disposable isolated run removed the broad host process-capacity contention, but still did not reach a suite summary because a database-backed evidence-history test remained active. The actual Groq credential test now passes through the existing environment, so no credential change was made. This report does not claim a full-suite PASS.
 
 The focused cleanup evidence verifies normal exit, Ctrl+C, timeout, manual stop, and WebSocket disconnect through actual process-table absence. It does not establish a universal guarantee for every possible hostile process tree or every kernel configuration. The implementation remains bounded by the existing sandbox and resource controls.
 
-No client-side validation score or decision logic was added. No tests were weakened, skipped, or rewritten to hide failures. No Phase 3 or debugger work was started.
+No client-side validation score or decision logic was added. No tests were weakened, skipped, or rewritten to hide failures. Because complete regression did not finish, the final decision is **PHASE 2: READY WITH LIMITATIONS / NOT VERIFIED** and **REGRESSION: NOT VERIFIED**. No Phase 3 or debugger work was started.
 
 ## References
 
