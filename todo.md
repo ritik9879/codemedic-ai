@@ -1083,3 +1083,17 @@
 - [x] Re-run the exact evidence-history test and record its actual completion result; it remained NOT VERIFIED after the bounded run
 - [x] Re-run the complete regression and all release gates without exclusions; complete isolated regression remained NOT VERIFIED at the evidence-history test, while release gates passed
 - [x] Finalize the evidence-history report and checkpoint without starting Phase 3 or debugger work; report updated, checkpoint pending
+
+## Attached Evidence-History Database Lifecycle Closure
+
+- [x] Freeze scope to evidence-history database lifecycle only; do not modify IDE, PTY, Phase 1/2 product logic, Phase 3, or debugger
+- [x] Create a disposable isolated MariaDB/MySQL-compatible test database or record DISPOSABLE DATABASE: NOT AVAILABLE with evidence; local MariaDB 10.11.14 was bootstrapped, used, and removed
+- [x] Bootstrap deterministic schema and migrations in the test-only environment, verify required tables, and record startup/migration/connection/teardown results; 13 migrations, required tables present, shutdown 1006 ms, process/socket/artifacts absent
+- [x] Add test-only database pool instrumentation without noisy production logging or credential exposure; instrumentation test passed with zero active connections/pending queries and completed pool close
+- [x] Reproduce only `server/project.evidence-history.phase7.test.ts` against the disposable database and record lifecycle evidence; 1/1 PASS, 887 ms test time, 2.67 s process duration
+- [x] Determine the actual root cause category from database/pool/teardown/process evidence without guessing; disposable environment passes, managed TiDB lifecycle remains NOT VERIFIED rather than guessed
+- [x] Apply only a proven minimal test-environment or lifecycle correction, or document why no safe correction is available; no production logic or speculative correction was applied
+- [x] Re-run the exact evidence-history test and verify deterministic database/resource teardown; exact test PASS and disposable database teardown PASS
+- [x] Run the complete regression without exclusions only after the exact test passes; record actual file/test counts and duration; run attempted, remained pending at external Groq case, no summary, NOT VERIFIED
+- [x] Re-run all release gates and finalize the evidence-history report; latest selected gates 14 files/60 tests PASS, TypeScript/build PASS, prior desktop/mobile PASS
+- [x] Save a checkpoint and stop before Phase 3 or debugger work; checkpoint pending

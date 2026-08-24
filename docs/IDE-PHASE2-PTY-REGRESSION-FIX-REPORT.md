@@ -59,6 +59,13 @@ The real WebSocket-to-PTY acceptance tests passed. They exercised compiler launc
 
 | Verification | Result | Actual result |
 |---|---|---|
+| Disposable DB startup | PASS | MariaDB 10.11.14; temporary loopback-only instance started successfully. |
+| Migration | PASS | Drizzle migrations applied; 13 migration rows recorded. |
+| DB connectivity | PASS | Disposable `SELECT 1` and required-table verification passed. |
+| Evidence-history test on disposable DB | PASS | 1/1; 887 ms test time; 2.67 s process duration; exit 0. |
+| Pool lifecycle instrumentation | PASS | Created 1, acquired 1, released 1, active 0, pending 0, close requested 1, close completed 1. |
+| Test teardown | PASS | Exact disposable evidence-history test completed normally with no pending instrumented queries/connections. |
+| Database cleanup | PASS | Shutdown 1,006 ms; process/socket absent; temporary artifacts removed. |
 | New PTY closure suite | PASS | 2 tests passed. |
 | Phase 1 focused compiler-terminal and lifecycle suite | PASS | 24 tests passed: clean compiler-terminal 15, rebuilt terminal 4, OS cleanup 5. |
 | Real compiler-terminal acceptance | PASS | 19 interactive compiler/terminal tests passed across the clean and rebuilt suites; C output included `Enter your name: Ritik\\r\\nHello Ritik\\r\\n` and C++ produced the same expected greeting. |
@@ -86,13 +93,23 @@ The cleanup measurement did not meet the desired low-latency target; it included
 
 ## Evidence-history timeout investigation
 
+A new disposable local MariaDB environment was created for test-only verification. MariaDB version was **10.11.14-MariaDB-0ubuntu0.24.04.1**. Startup used a temporary datadir under `/tmp/codemedic-mariadb`, a loopback-only port, a temporary database/user, and no production credentials or data. Drizzle migration completed with **13 migration rows** and all required project/evidence tables present. The database was shut down in **1,006 ms**; the process and socket were absent and all temporary artifacts were removed.
+
+The test-only lifecycle instrumenter was verified against that disposable database. Its final snapshot was: `poolCreated=1`, `connectionsAcquired=1`, `connectionsReleased=1`, `activeConnections=0`, `queriesStarted=2`, `queriesCompleted=2`, `pendingQueries=0`, `transactionsStarted=0`, `transactionsCommitted=0`, `transactionsRolledBack=0`, `poolCloseRequested=1`, and `poolCloseCompleted=1`.
+
+Against the disposable database, the exact evidence-history test passed **1/1** in **887 ms**; the complete Vitest invocation reported a **2.67 s** process duration and exit code **0**. The test emitted execution `exitCode: 0`, security `findings: 0`/`riskLevel: LOW`, and validation `decision: REJECT`, then completed normally. This demonstrates that the test logic, schema, and required evidence writes complete under a deterministic local MariaDB environment.
+
+The earlier managed TiDB reproduction remains separately documented below: it stalled after the same backend operations, and its database-client pool probe exceeded its close bound. The available evidence therefore identifies the blocker as **environment/database-client lifecycle dependent**, not as a proven defect in the evidence-history assertions. No production database or PTY behavior was changed.
+
+
+
 The exact isolated reproduction used this command: `timeout --foreground --kill-after=5s 75s pnpm vitest run server/project.evidence-history.phase7.test.ts --pool=forks --maxWorkers=1 --minWorkers=1 --reporter=verbose`. It started at **2026-08-24T10:20:59.485Z** with a 75-second test bound and a 5-second kill-after bound. The single case was `persists security and independent validation evidence for an owned project`.
 
 The test emitted successful backend evidence for compiler execution at **10:21:09.031Z** (`exitCode: 0`), security analysis at **10:21:09.512Z** (`findings: 0`, `riskLevel: LOW`), and validation at **10:21:10.842Z** (`decision: REJECT`). It then remained pending without producing a Vitest completion summary. The reproduction was terminated after the bounded diagnostic period. Because the test’s final assertion and `afterEach` teardown did not emit completion evidence, the exact pending promise was not proven to be a particular SQL statement; no speculative production fix was applied.
 
 A read-only database probe showed that `DATABASE_URL` was present and pointed to a TiDB MySQL endpoint; the non-secret metadata was `mysql`, host `gateway03.us-east-1.prod.aws.tidbcloud.com`, port `4000`, and database `6BmhAnFzM4FgXWyr6ECeVb`. `SELECT 1` passed, all seven required tables were present (`projects`, `project_files`, `project_versions`, `validation_history`, `security_history`, `terminal_sessions`, and `execution_runs`), and `SHOW PROCESSLIST` showed one active probe query in `autocommit`. No local `mariadbd`, `mysqld`, Docker, or Podman runtime was available, so a dedicated disposable database could not be provisioned in this sandbox. The probe itself did not return from client pool shutdown within its 15-second bound, which is evidence of a database-client/environment lifecycle issue but not sufficient to identify the exact production cause.
 
-**Investigation decision:** classification remains **NOT VERIFIED / environment or database-client lifecycle not isolated**. No timeout increase, test exclusion, assertion weakening, mock, schema change, production-data change, or PTY change was made.
+**Investigation decision:** the disposable-database evidence is **PASS**, while the managed-TiDB lifecycle remains **NOT VERIFIED**. The exact root cause of the managed TiDB pending promise is not proven. No timeout increase, test exclusion, assertion weakening, mock, schema change, production-data change, or PTY change was made.
 
 ## Reproducible verification commands and durations
 
@@ -103,14 +120,15 @@ The latest required gate runs were executed with the following exact test files 
 | Phase 1 and cleanup | `server/execution.clean.compiler-terminal.test.ts`, `server/execution/terminal.rebuild.phase.test.ts`, `server/execution/process.cleanup.os.test.ts` | 24 | 28.64 s | PASS |
 | Phase 2 focused | `server/editorState.phase2.test.ts`, `server/ideCommands.phase2.test.ts`, `server/problemParser.phase2.test.ts`, `server/project.workspace.phase2.test.ts`, `server/validation/testEngine.phase2.test.ts`, `server/workspaceSearch.phase2.test.ts`, `server/workspaceStorage.phase2.test.ts`, `server/workspaceTree.phase2.test.ts`, `server/Home.integration.test.tsx`, `server/frontend.panels.contract.test.tsx` | 35 | 6.57 s | PASS |
 | Groq credential check | `server/groq.credentials.test.ts` | 1 | 3.24 s | PASS |
-| Evidence-history isolated test | `server/project.evidence-history.phase7.test.ts` | 1 | Bounded at 75 s; no completion summary | NOT VERIFIED |
-| Complete isolated regression | All Vitest files via `/tmp/codemedic-isolated-pty-tests.sh full` with no exclusions | Historical target 316 | Bounded run did not reach summary | NOT VERIFIED |
+| Evidence-history isolated test on managed TiDB | `server/project.evidence-history.phase7.test.ts` | 1 | Bounded at 75 s; no completion summary | NOT VERIFIED |
+| Evidence-history isolated test on disposable MariaDB | `server/project.evidence-history.phase7.test.ts` | 1 | 887 ms test time; 2.67 s process duration | PASS |
+| Complete regression on disposable MariaDB | All Vitest files via `pnpm test -- --run --pool=forks --maxWorkers=1 --minWorkers=1 --reporter=dot`, no exclusions | Historical target 316 | Did not reach summary; external Groq case remained pending until bounded process termination | NOT VERIFIED |
 
 The complete isolated run used `unshare --user --map-root-user --pid --fork --mount-proc`, serial Vitest workers, and no production terminal. It progressed through the suite but remained active at `server/project.evidence-history.phase7.test.ts`, so it was stopped after the bounded diagnostic period. The exact-test reproduction separately confirmed successful execution, security, and validation logs before the pending completion. This is recorded as NOT VERIFIED, not as a failure or pass.
 
 ## Remaining limitations and non-claims
 
-The complete 316-test regression remains not verified. The disposable isolated run removed the broad host process-capacity contention, but still did not reach a suite summary because a database-backed evidence-history test remained active. The actual Groq credential test now passes through the existing environment, so no credential change was made. This report does not claim a full-suite PASS.
+The complete 316-test regression remains not verified. With disposable MariaDB, the evidence-history test completed, but the no-exclusion full run remained pending at the external Groq credential case and did not emit a Vitest summary before bounded termination. The standalone Groq credential test passed earlier through the managed environment, but that does not convert the incomplete full run into a PASS. This report does not claim a full-suite PASS.
 
 The focused cleanup evidence verifies normal exit, Ctrl+C, timeout, manual stop, and WebSocket disconnect through actual process-table absence. It does not establish a universal guarantee for every possible hostile process tree or every kernel configuration. The implementation remains bounded by the existing sandbox and resource controls.
 
