@@ -1063,4 +1063,4 @@
 - [x] Run Phase 1 protection tests, Phase 2 focused tests, desktop/mobile browser checks, and the temporary benchmark; PTY focused 19/19, OS cleanup 5/5, Phase 2 35/35, browser PASS, benchmark measured real values
 - [x] Run the complete regression, strict TypeScript, and production build; TypeScript PASS and build PASS, complete regression NOT VERIFIED because broad runs did not reach a summary
 - [x] Write the final defect-fix report with exact PID evidence and PASS/FAIL/NOT_VERIFIED classifications in docs/IDE-PHASE2-PTY-REGRESSION-FIX-REPORT.md
-- [ ] Save the fix checkpoint and stop before Phase 3 or debugger work
+- [x] Save the fix checkpoint and stop before Phase 3 or debugger work; published version 4b906e25
