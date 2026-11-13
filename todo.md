@@ -1288,9 +1288,9 @@
 - [x] Create `.github/workflows/codemedic-regression.yml` using a GitHub-hosted Linux runner and disposable MariaDB
 - [x] Add sanitized runner-capacity, PTY-concurrency, PTY-cleanup, Vitest, TypeScript, and build artifacts
 - [x] Ensure CI never runs browser E2E and never exposes secrets or production database credentials
-- [ ] Validate workflow syntax and trigger the workflow through GitHub CLI
-- [ ] Capture the actual GitHub Actions run result and artifact names
+- [x] Validate workflow syntax and trigger the workflow through GitHub CLI; local Prettier/PyYAML and remote workflow view passed, runs 43496688046/43497303021/43498283338 triggered
+- [x] Capture the actual GitHub Actions run result and artifact names; run 43498283338 completed with the namespace-gated PTY failure and uploaded `codemedic-regression-evidence`
 - [x] Update the evidence report and stop after CI setup/verification
 
 - [x] Fix CI bootstrap by removing premature actions/setup-node pnpm cache resolution; local workflow validation passes
-- [ ] Fix CI schema command: explicit drizzle-kit CLI flags discarded configured DATABASE_URL on the GitHub runner; rerun the real workflow
+- [x] Fix CI schema command: explicit drizzle-kit CLI flags discarded configured DATABASE_URL on the GitHub runner; `CI_DATABASE_URL` fallback plus `--skip-ssl` probes verified schema and seed on run 43498283338
