@@ -129,8 +129,22 @@ async function ensurePtyService() {
           ptyPortPromise = null;
         }
       });
-      await waitForPtyService(port);
-      return port;
+      try {
+        await waitForPtyService(port);
+        return port;
+      } catch (error) {
+        ptyProcesses.delete(spawnedProcess);
+        if (ptyProcess === spawnedProcess) {
+          ptyProcess = null;
+          ptyPortPromise = null;
+        }
+        try {
+          if (spawnedProcess.exitCode === null && spawnedProcess.signalCode === null) spawnedProcess.kill("SIGTERM");
+        } catch {
+          // The helper may have exited between the readiness failure and cleanup.
+        }
+        throw error;
+      }
     });
   }
   return ptyPortPromise;

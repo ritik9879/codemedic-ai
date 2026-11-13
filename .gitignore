@@ -60,6 +60,10 @@ jspm_packages/
 # TypeScript cache
 *.tsbuildinfo
 
+# Python bytecode and test caches
+**/__pycache__/
+*.py[cod]
+
 # Optional npm cache directory
 .npm
 
