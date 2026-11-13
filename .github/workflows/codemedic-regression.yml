@@ -66,8 +66,8 @@ jobs:
         shell: bash
         run: |
           for attempt in {1..60}; do
-            if mysqladmin ping --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password --silent; then
-              if mysql --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password -e 'SELECT 1' codemedic_e2e >/dev/null; then
+            if mysqladmin ping --skip-ssl --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password --silent; then
+              if mysql --skip-ssl --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password -e 'SELECT 1' codemedic_e2e >/dev/null; then
                 exit 0
               fi
             fi
@@ -84,7 +84,7 @@ jobs:
           echo '=== local port probe ==='
           (timeout 3 bash -c '</dev/tcp/127.0.0.1/3306' && echo 'tcp_3306=OPEN') || echo 'tcp_3306=CLOSED'
           echo '=== mysqladmin diagnostic ==='
-          mysqladmin ping --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password
+          mysqladmin ping --skip-ssl --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password
           echo '=== service containers ==='
           docker ps -a --format 'table {{.ID}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
           container_id=$(docker ps -aq --filter 'ancestor=mariadb:10.11' | head -1)
