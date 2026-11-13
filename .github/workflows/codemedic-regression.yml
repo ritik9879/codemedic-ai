@@ -66,13 +66,32 @@ jobs:
         shell: bash
         run: |
           for attempt in {1..60}; do
-            if mysqladmin ping --protocol=tcp -h127.0.0.1 -P3306 -ue2e -pe2e_password --silent; then
-              exit 0
+            if mysqladmin ping --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password --silent; then
+              if mysql --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password -e 'SELECT 1' codemedic_e2e >/dev/null; then
+                exit 0
+              fi
             fi
             sleep 2
           done
           echo 'MariaDB service did not become ready' >&2
           exit 1
+
+      - name: Diagnose disposable MariaDB
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          echo '=== local port probe ==='
+          (timeout 3 bash -c '</dev/tcp/127.0.0.1/3306' && echo 'tcp_3306=OPEN') || echo 'tcp_3306=CLOSED'
+          echo '=== mysqladmin diagnostic ==='
+          mysqladmin ping --protocol=tcp --connect-timeout=2 -h127.0.0.1 -P3306 -ue2e -pe2e_password
+          echo '=== service containers ==='
+          docker ps -a --format 'table {{.ID}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+          container_id=$(docker ps -aq --filter 'ancestor=mariadb:10.11' | head -1)
+          if [[ -n "$container_id" ]]; then
+            echo '=== MariaDB container log tail ==='
+            docker logs --tail 120 "$container_id" 2>&1
+          fi
 
       - name: Apply disposable schema
         env:
